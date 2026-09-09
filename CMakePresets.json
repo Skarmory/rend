@@ -18,9 +18,24 @@
 			{
 				"CMAKE_BUILD_TYPE": "Debug"
 			}
+		},
+		{
+			"name": "linux-analysis",
+			"displayName": "Linux Static Analysis",
+            "inherits": "linux-debug",
+			"binaryDir": "${sourceDir}/build/linux-analysis",
+			"cacheVariables":
+			{
+                "REND_ENABLE_CLANG_TIDY": "ON",
+                "REND_ENABLE_IWYU": "ON"
+			},
+            "environment":
+            {
+                "CC": "clang",
+                "CXX": "clang++"
+            }
 		}
 	],
-	
 	"buildPresets":
 	[
 		{
@@ -31,6 +46,10 @@
 		{
 			"name": "linux-debug",
 			"configurePreset": "linux-debug"
-		}
+		},
+        {
+            "name": "linux-analysis",
+            "configurePreset": "linux-analysis"
+        }
 	]
 }

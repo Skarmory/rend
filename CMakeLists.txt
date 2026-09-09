@@ -5,6 +5,22 @@ project(rend
 	LANGUAGES CXX
 )
 
+option(REND_ENABLE_CLANG_TIDY "Run clang-tidy" OFF)
+option(REND_ENABLE_IWYU "Run include-what-you-use" OFF)
+option(REND_ENABLE_SANITIZERS "Enable ASan/UBSan" OFF)
+
+if(REND_ENABLE_CLANG_TIDY)
+    find_program(CLANG_TIDY clang-tidy REQUIRED)
+    set(CMAKE_CXX_CLANG_TIDY "${CLANG_TIDY}")
+endif()
+
+if(REND_ENABLE_IWYU)
+    find_program(IWYU include-what-you-use REQUIRED)
+    set(CMAKE_CXX_INCLUDE_WHAT_YOU_USE "${IWYU}" "-Xiwyu" "--mapping_file=${CMAKE_SOURCE_DIR}/cmake/iwyu.imp")
+endif()
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 find_package(Vulkan REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 
@@ -15,7 +31,7 @@ set(ALL_FILES ${SRC_FILES} ${HEADER_FILES})
 add_library(rend SHARED ${ALL_FILES})
 add_library(rend::rend ALIAS rend)
 
-target_compile_features(rend PUBLIC cxx_std_20)
+target_compile_features(rend PUBLIC cxx_std_23)
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${ALL_FILES})
 
@@ -27,7 +43,7 @@ target_include_directories(
 )
 
 target_link_libraries(rend
-	PUBLIC 
+	PUBLIC
 		Vulkan::Vulkan
 		#Vulkan::Headers
 	PRIVATE

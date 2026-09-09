@@ -1,0 +1,14 @@
+Checks: >
+  bugprone-*,
+  clang-analyzer-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  modernize-*,
+  -modernize-redundant-void-arg,
+  -modernize-use-trailing-return-type,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -readability-uppercase-literal-suffix,
+  -bugprone-easily-swappable-parameters
+WarningsAsErrors: ''
+HeaderFilterRegex: '.*\/ren\/.*'
