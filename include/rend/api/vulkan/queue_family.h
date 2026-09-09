@@ -1,6 +1,7 @@
 #ifndef QUEUE_FAMILY_H
 #define QUEUE_FAMILY_H
 
+#include <stdint.h>
 #include <vulkan/vulkan.h>
 
 namespace rend

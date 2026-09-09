@@ -1,5 +1,7 @@
 #include "rend/core/logging/log_manager.h"
 
+#include <utility>
+
 using namespace rend::core::logging;
 
 LogManager* LogManager::_instance = nullptr;
@@ -38,8 +40,8 @@ void LogManager::add_log_file(const std::string& file_path)
 {
     if(!_name_to_log_file_mapping.contains(file_path))
     {
-        auto it  = _name_to_log_file_mapping.emplace(file_path, file_path);
-        it.first->second.write("Log file initialised");
+        auto mapping  = _name_to_log_file_mapping.emplace(file_path, file_path);
+        mapping.first->second.write("Log file initialised");
     }
 }
 

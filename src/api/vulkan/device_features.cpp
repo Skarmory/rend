@@ -1,369 +1,176 @@
 #include "rend/api/vulkan/device_features.h"
 
-#include "rend/api/vulkan/vulkan_helper_funcs.h"
+#include <algorithm>
 
 using namespace rend;
 
-PhysicalDeviceFeatures PhysicalDeviceFeatures::make_device_features(const std::vector<DeviceFeature>& features)
+namespace
 {
-    PhysicalDeviceFeatures device_features;
-    device_features.vk_1_0_features = vulkan_helpers::gen_vk_1_0_features();
-    device_features.vk_1_1_features = vulkan_helpers::gen_vk_1_1_features();
-    device_features.vk_1_2_features = vulkan_helpers::gen_vk_1_2_features();
-
-    for(auto feature : features)
+#define REND_HAS_FEATURE(FEATURE_NAME, VK_FEATURE_NAME) case rend::DeviceFeature::FEATURE_NAME: { return have.VK_FEATURE_NAME == 1u; break; }
+    bool has_vk_1_0_feature(const VkPhysicalDeviceFeatures& have, DeviceFeature want)
     {
-        switch(feature)
+        switch (want)
         {
-            case rend::DeviceFeature::ROBUST_BUFFER_ACCESS:
-               device_features.vk_1_0_features.robustBufferAccess = true;
-               break;
-            case rend::DeviceFeature::FULL_DRAW_INDEX_UINT32:
-               device_features.vk_1_0_features.fullDrawIndexUint32 = true;
-               break;
-            case rend::DeviceFeature::IMAGE_CUBE_ARRAY:
-               device_features.vk_1_0_features.imageCubeArray = true;
-               break;
-            case rend::DeviceFeature::INDEPENDENT_BLEND:
-               device_features.vk_1_0_features.independentBlend = true;
-               break;
-            case rend::DeviceFeature::GEOMETRY_SHADER:
-               device_features.vk_1_0_features.geometryShader = true;
-               break;
-            case rend::DeviceFeature::TESSELLATION_SHADER:
-               device_features.vk_1_0_features.tessellationShader = true;
-               break;
-            case rend::DeviceFeature::SAMPLE_RATE_SHADING:
-               device_features.vk_1_0_features.sampleRateShading = true;
-               break;
-            case rend::DeviceFeature::DUAL_SRC_BLEND:
-               device_features.vk_1_0_features.dualSrcBlend = true;
-               break;
-            case rend::DeviceFeature::LOGIC_OP:
-               device_features.vk_1_0_features.logicOp = true;
-               break;
-            case rend::DeviceFeature::MULTI_DRAW_INDIRECT:
-               device_features.vk_1_0_features.multiDrawIndirect = true;
-               break;
-            case rend::DeviceFeature::DRAW_INDIRECT_FIRST_INSTANCE:
-               device_features.vk_1_0_features.drawIndirectFirstInstance = true;
-               break;
-            case rend::DeviceFeature::DEPTH_CLAMP:
-               device_features.vk_1_0_features.depthClamp = true;
-               break;
-            case rend::DeviceFeature::DEPTH_BIAS_CLAMP:
-               device_features.vk_1_0_features.depthBiasClamp = true;
-               break;
-            case rend::DeviceFeature::FILL_MODE_NON_SOLID:
-               device_features.vk_1_0_features.fillModeNonSolid = true;
-               break;
-            case rend::DeviceFeature::DEPTH_BOUNDS:
-               device_features.vk_1_0_features.depthBounds = true;
-               break;
-            case rend::DeviceFeature::WIDE_LINES:
-               device_features.vk_1_0_features.wideLines = true;
-               break;
-            case rend::DeviceFeature::LARGE_POINTS:
-               device_features.vk_1_0_features.largePoints = true;
-               break;
-            case rend::DeviceFeature::ALPHA_TO_ONE:
-               device_features.vk_1_0_features.alphaToOne = true;
-               break;
-            case rend::DeviceFeature::MULTI_VIEWPORT:
-               device_features.vk_1_0_features.multiViewport = true;
-               break;
-            case rend::DeviceFeature::SAMPLER_ANISOTROPY:
-               device_features.vk_1_0_features.samplerAnisotropy = true;
-               break;
-            case rend::DeviceFeature::TEXTURE_COMPRESSION_ETC2:
-               device_features.vk_1_0_features.textureCompressionETC2 = true;
-               break;
-            case rend::DeviceFeature::TEXTURE_COMPRESSION_ASTC_LDR:
-               device_features.vk_1_0_features.textureCompressionASTC_LDR = true;
-               break;
-            case rend::DeviceFeature::TEXTURE_COMPRESSION_BC:
-               device_features.vk_1_0_features.textureCompressionBC = true;
-               break;
-            case rend::DeviceFeature::OCCLUSION_QUERY_PRECISE:
-               device_features.vk_1_0_features.occlusionQueryPrecise = true;
-               break;
-            case rend::DeviceFeature::PIPELINE_STATISTICS_QUERY:
-               device_features.vk_1_0_features.pipelineStatisticsQuery = true;
-               break;
-            case rend::DeviceFeature::VERTEX_PIPELINE_STORES_AND_ATOMICS:
-               device_features.vk_1_0_features.vertexPipelineStoresAndAtomics = true;
-               break;
-            case rend::DeviceFeature::FRAGMENT_STORES_AND_ATOMICS:
-               device_features.vk_1_0_features.fragmentStoresAndAtomics = true;
-               break;
-            case rend::DeviceFeature::SHADER_TESSELLATION_AND_GEOMETRY_POINT_SIZE:
-               device_features.vk_1_0_features.shaderTessellationAndGeometryPointSize = true;
-               break;
-            case rend::DeviceFeature::SHADER_IMAGE_GATHER_EXTENDED:
-               device_features.vk_1_0_features.shaderImageGatherExtended = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_IMAGE_EXTENDED_FORMATS:
-               device_features.vk_1_0_features.shaderStorageImageExtendedFormats = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_IMAGE_MULTISAMPLE:
-               device_features.vk_1_0_features.shaderStorageImageMultisample = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_IMAGE_READ_WITHOUT_FORMAT:
-               device_features.vk_1_0_features.shaderStorageImageReadWithoutFormat = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_IMAGE_WRITE_WITHOUT_FORMAT:
-               device_features.vk_1_0_features.shaderStorageImageWriteWithoutFormat = true;
-               break;
-            case rend::DeviceFeature::SHADER_UNIFORM_BUFFER_ARRAY_DYNAMIC_INDEXING:
-               device_features.vk_1_0_features.shaderUniformBufferArrayDynamicIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_SAMPLED_IMAGE_ARRAY_DYNAMIC_INDEXING:
-               device_features.vk_1_0_features.shaderSampledImageArrayDynamicIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_BUFFER_ARRAY_DYNAMIC_INDEXING:
-               device_features.vk_1_0_features.shaderStorageBufferArrayDynamicIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_IMAGE_ARRAY_DYNAMIC_INDEXING:
-               device_features.vk_1_0_features.shaderStorageImageArrayDynamicIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_CLIP_DISTANCE:
-               device_features.vk_1_0_features.shaderClipDistance = true;
-               break;
-            case rend::DeviceFeature::SHADER_CULL_DISTANCE:
-               device_features.vk_1_0_features.shaderCullDistance = true;
-               break;
-            case rend::DeviceFeature::SHADER_FLOAT64:
-               device_features.vk_1_0_features.shaderFloat64 = true;
-               break;
-            case rend::DeviceFeature::SHADER_INT64:
-               device_features.vk_1_0_features.shaderInt64 = true;
-               break;
-            case rend::DeviceFeature::SHADER_INT16:
-               device_features.vk_1_0_features.shaderInt16 = true;
-               break;
-            case rend::DeviceFeature::SHADER_RESOURCE_RESIDENCY:
-               device_features.vk_1_0_features.shaderResourceResidency = true;
-               break;
-            case rend::DeviceFeature::SHADER_RESOURCE_MIN_LOD:
-               device_features.vk_1_0_features.shaderResourceMinLod = true;
-               break;
-            case rend::DeviceFeature::SPARSE_BINDING:
-               device_features.vk_1_0_features.sparseBinding = true;
-               break;
-            case rend::DeviceFeature::SPARSE_RESIDENCY_BUFFER:
-               device_features.vk_1_0_features.sparseResidencyBuffer = true;
-               break;
-            case rend::DeviceFeature::SPARSE_RESIDENCY_IMAGE2_D:
-               device_features.vk_1_0_features.sparseResidencyImage2D = true;
-               break;
-            case rend::DeviceFeature::SPARSE_RESIDENCY_IMAGE3_D:
-               device_features.vk_1_0_features.sparseResidencyImage3D = true;
-               break;
-            case rend::DeviceFeature::SPARSE_RESIDENCY2_SAMPLES:
-               device_features.vk_1_0_features.sparseResidency2Samples = true;
-               break;
-            case rend::DeviceFeature::SPARSE_RESIDENCY4_SAMPLES:
-               device_features.vk_1_0_features.sparseResidency4Samples = true;
-               break;
-            case rend::DeviceFeature::SPARSE_RESIDENCY8_SAMPLES:
-               device_features.vk_1_0_features.sparseResidency8Samples = true;
-               break;
-            case rend::DeviceFeature::SPARSE_RESIDENCY16_SAMPLES:
-               device_features.vk_1_0_features.sparseResidency16Samples = true;
-               break;
-            case rend::DeviceFeature::SPARSE_RESIDENCY_ALIASED:
-               device_features.vk_1_0_features.sparseResidencyAliased = true;
-               break;
-            case rend::DeviceFeature::VARIABLE_MULTISAMPLE_RATE:
-               device_features.vk_1_0_features.variableMultisampleRate = true;
-               break;
-            case rend::DeviceFeature::INHERITED_QUERIES:
-               device_features.vk_1_0_features.inheritedQueries = true;
-               break;
-
-            // Since Vulkan 1.1
-            case rend::DeviceFeature::STORAGE_BUFFER_16_BIT_ACCESS:
-               device_features.vk_1_1_features.storageBuffer16BitAccess = true;
-               break;
-            case rend::DeviceFeature::UNIFORM_AND_STORAGE_BUFFER_16_BIT_ACCESS:
-               device_features.vk_1_1_features.uniformAndStorageBuffer16BitAccess = true;
-               break;
-            case rend::DeviceFeature::STORAGE_PUSH_CONSTANT_16:
-               device_features.vk_1_1_features.storagePushConstant16 = true;
-               break;
-            case rend::DeviceFeature::STORAGE_INPUT_OUTPUT_16:
-               device_features.vk_1_1_features.storageInputOutput16 = true;
-               break;
-            case rend::DeviceFeature::MULTIVIEW:
-               device_features.vk_1_1_features.multiview = true;
-               break;
-            case rend::DeviceFeature::MULTIVIEW_GEOMETRY_SHADER:
-               device_features.vk_1_1_features.multiviewGeometryShader = true;
-               break;
-            case rend::DeviceFeature::MULTIVIEW_TESSELLATION_SHADER:
-               device_features.vk_1_1_features.multiviewTessellationShader = true;
-               break;
-            case rend::DeviceFeature::VARIABLE_POINTERS_STORAGE_BUFFER:
-               device_features.vk_1_1_features.variablePointersStorageBuffer = true;
-               break;
-            case rend::DeviceFeature::VARIABLE_POINTERS:
-               device_features.vk_1_1_features.variablePointers = true;
-               break;
-            case rend::DeviceFeature::PROTECTED_MEMORY:
-               device_features.vk_1_1_features.protectedMemory = true;
-               break;
-            case rend::DeviceFeature::SAMPLER_YCBCR_CONVERSION:
-               device_features.vk_1_1_features.samplerYcbcrConversion = true;
-               break;
-            case rend::DeviceFeature::SHADER_DRAW_PARAMETERS:
-               device_features.vk_1_1_features.shaderDrawParameters = true;
-               break;
-
-            // Since Vulkan 1
-            // .2
-            case rend::DeviceFeature::SAMPLER_MIRROR_CLAMP_TO_EDGE:
-               device_features.vk_1_2_features.samplerMirrorClampToEdge = true;
-               break;
-            case rend::DeviceFeature::DRAW_INDIRECT_COUNT:
-               device_features.vk_1_2_features.drawIndirectCount = true;
-               break;
-            case rend::DeviceFeature::STORAGE_BUFFER8_BIT_ACCESS:
-               device_features.vk_1_2_features.storageBuffer8BitAccess = true;
-               break;
-            case rend::DeviceFeature::UNIFORM_AND_STORAGE_BUFFER8_BIT_ACCESS:
-               device_features.vk_1_2_features.uniformAndStorageBuffer8BitAccess = true;
-               break;
-            case rend::DeviceFeature::STORAGE_PUSH_CONSTANT8:
-               device_features.vk_1_2_features.storagePushConstant8 = true;
-               break;
-            case rend::DeviceFeature::SHADER_BUFFER_INT64_ATOMICS:
-               device_features.vk_1_2_features.shaderBufferInt64Atomics = true;
-               break;
-            case rend::DeviceFeature::SHADER_SHARED_INT64_ATOMICS:
-               device_features.vk_1_2_features.shaderSharedInt64Atomics = true;
-               break;
-            case rend::DeviceFeature::SHADER_FLOAT16:
-               device_features.vk_1_2_features.shaderFloat16 = true;
-               break;
-            case rend::DeviceFeature::SHADER_INT8:
-               device_features.vk_1_2_features.shaderInt8 = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_INDEXING:
-               device_features.vk_1_2_features.descriptorIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_INPUT_ATTACHMENT_ARRAY_DYNAMIC_INDEXING:
-               device_features.vk_1_2_features.shaderInputAttachmentArrayDynamicIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_UNIFORM_TEXEL_BUFFER_ARRAY_DYNAMIC_INDEXING:
-               device_features.vk_1_2_features.shaderUniformTexelBufferArrayDynamicIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_TEXEL_BUFFER_ARRAY_DYNAMIC_INDEXING:
-               device_features.vk_1_2_features.shaderStorageTexelBufferArrayDynamicIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_UNIFORM_BUFFER_ARRAY_NON_UNIFORM_INDEXING:
-               device_features.vk_1_2_features.shaderUniformBufferArrayNonUniformIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_SAMPLED_IMAGE_ARRAY_NON_UNIFORM_INDEXING:
-               device_features.vk_1_2_features.shaderSampledImageArrayNonUniformIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING:
-               device_features.vk_1_2_features.shaderStorageBufferArrayNonUniformIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_IMAGE_ARRAY_NON_UNIFORM_INDEXING:
-               device_features.vk_1_2_features.shaderStorageImageArrayNonUniformIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_INPUT_ATTACHMENT_ARRAY_NON_UNIFORM_INDEXING:
-               device_features.vk_1_2_features.shaderInputAttachmentArrayNonUniformIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_UNIFORM_TEXEL_BUFFER_ARRAY_NON_UNIFORM_INDEXING:
-               device_features.vk_1_2_features.shaderUniformTexelBufferArrayNonUniformIndexing = true;
-               break;
-            case rend::DeviceFeature::SHADER_STORAGE_TEXEL_BUFFER_ARRAY_NON_UNIFORM_INDEXING:
-               device_features.vk_1_2_features.shaderStorageTexelBufferArrayNonUniformIndexing = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_UNIFORM_BUFFER_UPDATE_AFTER_BIND:
-               device_features.vk_1_2_features.descriptorBindingUniformBufferUpdateAfterBind = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_SAMPLED_IMAGE_UPDATE_AFTER_BIND:
-               device_features.vk_1_2_features.descriptorBindingSampledImageUpdateAfterBind = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_STORAGE_IMAGE_UPDATE_AFTER_BIND:
-               device_features.vk_1_2_features.descriptorBindingStorageImageUpdateAfterBind = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_STORAGE_BUFFER_UPDATE_AFTER_BIND:
-               device_features.vk_1_2_features.descriptorBindingStorageBufferUpdateAfterBind = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_UNIFORM_TEXEL_BUFFER_UPDATE_AFTER_BIND:
-               device_features.vk_1_2_features.descriptorBindingUniformTexelBufferUpdateAfterBind = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_STORAGE_TEXEL_BUFFER_UPDATE_AFTER_BIND:
-               device_features.vk_1_2_features.descriptorBindingStorageTexelBufferUpdateAfterBind = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING:
-               device_features.vk_1_2_features.descriptorBindingUpdateUnusedWhilePending = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_PARTIALLY_BOUND:
-               device_features.vk_1_2_features.descriptorBindingPartiallyBound = true;
-               break;
-            case rend::DeviceFeature::DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT:
-               device_features.vk_1_2_features.descriptorBindingVariableDescriptorCount = true;
-               break;
-            case rend::DeviceFeature::RUNTIME_DESCRIPTOR_ARRAY:
-               device_features.vk_1_2_features.runtimeDescriptorArray = true;
-               break;
-            case rend::DeviceFeature::SAMPLER_FILTER_MINMAX:
-               device_features.vk_1_2_features.samplerFilterMinmax = true;
-               break;
-            case rend::DeviceFeature::SCALAR_BLOCK_LAYOUT:
-               device_features.vk_1_2_features.scalarBlockLayout = true;
-               break;
-            case rend::DeviceFeature::IMAGELESS_FRAMEBUFFER:
-               device_features.vk_1_2_features.imagelessFramebuffer = true;
-               break;
-            case rend::DeviceFeature::UNIFORM_BUFFER_STANDARD_LAYOUT:
-               device_features.vk_1_2_features.uniformBufferStandardLayout = true;
-               break;
-            case rend::DeviceFeature::SHADER_SUBGROUP_EXTENDED_TYPES:
-               device_features.vk_1_2_features.shaderSubgroupExtendedTypes = true;
-               break;
-            case rend::DeviceFeature::SEPARATE_DEPTH_STENCIL_LAYOUTS:
-               device_features.vk_1_2_features.separateDepthStencilLayouts = true;
-               break;
-            case rend::DeviceFeature::HOST_QUERY_RESET:
-               device_features.vk_1_2_features.hostQueryReset = true;
-               break;
-            case rend::DeviceFeature::TIMELINE_SEMAPHORE:
-               device_features.vk_1_2_features.timelineSemaphore = true;
-               break;
-            case rend::DeviceFeature::BUFFER_DEVICE_ADDRESS:
-               device_features.vk_1_2_features.bufferDeviceAddress = true;
-               break;
-            case rend::DeviceFeature::BUFFER_DEVICE_ADDRESS_CAPTURE_REPLAY:
-               device_features.vk_1_2_features.bufferDeviceAddressCaptureReplay = true;
-               break;
-            case rend::DeviceFeature::BUFFER_DEVICE_ADDRESS_MULTI_DEVICE:
-               device_features.vk_1_2_features.bufferDeviceAddressMultiDevice = true;
-               break;
-            case rend::DeviceFeature::VULKAN_MEMORY_MODEL:
-               device_features.vk_1_2_features.vulkanMemoryModel = true;
-               break;
-            case rend::DeviceFeature::VULKAN_MEMORY_MODEL_DEVICE_SCOPE:
-               device_features.vk_1_2_features.vulkanMemoryModelDeviceScope = true;
-               break;
-            case rend::DeviceFeature::VULKAN_MEMORY_MODEL_AVAILABILITY_VISIBILITY_CHAINS:
-               device_features.vk_1_2_features.vulkanMemoryModelAvailabilityVisibilityChains = true;
-               break;
-            case rend::DeviceFeature::SHADER_OUTPUT_VIEWPORT_INDEX:
-               device_features.vk_1_2_features.shaderOutputViewportIndex = true;
-               break;
-            case rend::DeviceFeature::SHADER_OUTPUT_LAYER:
-               device_features.vk_1_2_features.shaderOutputLayer = true;
-               break;
-            case rend::DeviceFeature::SUBGROUP_BROADCAST_DYNAMIC_ID:
-               device_features.vk_1_2_features.subgroupBroadcastDynamicId = true;
-               break;
+            REND_HAS_FEATURE(ROBUST_BUFFER_ACCESS, robustBufferAccess)
+            REND_HAS_FEATURE(FULL_DRAW_INDEX_UINT32, fullDrawIndexUint32)
+            REND_HAS_FEATURE(IMAGE_CUBE_ARRAY, imageCubeArray)
+            REND_HAS_FEATURE(INDEPENDENT_BLEND, independentBlend)
+            REND_HAS_FEATURE(GEOMETRY_SHADER, geometryShader)
+            REND_HAS_FEATURE(TESSELLATION_SHADER, tessellationShader)
+            REND_HAS_FEATURE(SAMPLE_RATE_SHADING, sampleRateShading)
+            REND_HAS_FEATURE(DUAL_SRC_BLEND, dualSrcBlend)
+            REND_HAS_FEATURE(LOGIC_OP, logicOp)
+            REND_HAS_FEATURE(MULTI_DRAW_INDIRECT, multiDrawIndirect)
+            REND_HAS_FEATURE(DRAW_INDIRECT_FIRST_INSTANCE, drawIndirectFirstInstance)
+            REND_HAS_FEATURE(DEPTH_CLAMP, depthClamp)
+            REND_HAS_FEATURE(DEPTH_BIAS_CLAMP, depthBiasClamp)
+            REND_HAS_FEATURE(FILL_MODE_NON_SOLID, fillModeNonSolid)
+            REND_HAS_FEATURE(DEPTH_BOUNDS, depthBounds)
+            REND_HAS_FEATURE(WIDE_LINES, wideLines)
+            REND_HAS_FEATURE(LARGE_POINTS, largePoints)
+            REND_HAS_FEATURE(ALPHA_TO_ONE, alphaToOne)
+            REND_HAS_FEATURE(MULTI_VIEWPORT, multiViewport)
+            REND_HAS_FEATURE(SAMPLER_ANISOTROPY, samplerAnisotropy)
+            REND_HAS_FEATURE(TEXTURE_COMPRESSION_ETC2, textureCompressionETC2)
+            REND_HAS_FEATURE(TEXTURE_COMPRESSION_ASTC_LDR, textureCompressionASTC_LDR)
+            REND_HAS_FEATURE(TEXTURE_COMPRESSION_BC, textureCompressionBC)
+            REND_HAS_FEATURE(OCCLUSION_QUERY_PRECISE, occlusionQueryPrecise)
+            REND_HAS_FEATURE(PIPELINE_STATISTICS_QUERY, pipelineStatisticsQuery)
+            REND_HAS_FEATURE(VERTEX_PIPELINE_STORES_AND_ATOMICS, vertexPipelineStoresAndAtomics)
+            REND_HAS_FEATURE(FRAGMENT_STORES_AND_ATOMICS, fragmentStoresAndAtomics)
+            REND_HAS_FEATURE(SHADER_TESSELLATION_AND_GEOMETRY_POINT_SIZE, shaderTessellationAndGeometryPointSize)
+            REND_HAS_FEATURE(SHADER_IMAGE_GATHER_EXTENDED, shaderImageGatherExtended)
+            REND_HAS_FEATURE(SHADER_STORAGE_IMAGE_EXTENDED_FORMATS, shaderStorageImageExtendedFormats)
+            REND_HAS_FEATURE(SHADER_STORAGE_IMAGE_MULTISAMPLE, shaderStorageImageMultisample)
+            REND_HAS_FEATURE(SHADER_STORAGE_IMAGE_READ_WITHOUT_FORMAT, shaderStorageImageReadWithoutFormat)
+            REND_HAS_FEATURE(SHADER_STORAGE_IMAGE_WRITE_WITHOUT_FORMAT, shaderStorageImageWriteWithoutFormat)
+            REND_HAS_FEATURE(SHADER_UNIFORM_BUFFER_ARRAY_DYNAMIC_INDEXING, shaderUniformBufferArrayDynamicIndexing)
+            REND_HAS_FEATURE(SHADER_SAMPLED_IMAGE_ARRAY_DYNAMIC_INDEXING, shaderSampledImageArrayDynamicIndexing)
+            REND_HAS_FEATURE(SHADER_STORAGE_BUFFER_ARRAY_DYNAMIC_INDEXING, shaderStorageBufferArrayDynamicIndexing)
+            REND_HAS_FEATURE(SHADER_STORAGE_IMAGE_ARRAY_DYNAMIC_INDEXING, shaderStorageImageArrayDynamicIndexing)
+            REND_HAS_FEATURE(SHADER_CLIP_DISTANCE, shaderClipDistance)
+            REND_HAS_FEATURE(SHADER_CULL_DISTANCE, shaderCullDistance)
+            REND_HAS_FEATURE(SHADER_FLOAT64, shaderFloat64)
+            REND_HAS_FEATURE(SHADER_INT64, shaderInt64)
+            REND_HAS_FEATURE(SHADER_INT16, shaderInt16)
+            REND_HAS_FEATURE(SHADER_RESOURCE_RESIDENCY, shaderResourceResidency)
+            REND_HAS_FEATURE(SHADER_RESOURCE_MIN_LOD, shaderResourceMinLod)
+            REND_HAS_FEATURE(SPARSE_BINDING, sparseBinding)
+            REND_HAS_FEATURE(SPARSE_RESIDENCY_BUFFER, sparseResidencyBuffer)
+            REND_HAS_FEATURE(SPARSE_RESIDENCY_IMAGE2_D, sparseResidencyImage2D)
+            REND_HAS_FEATURE(SPARSE_RESIDENCY_IMAGE3_D, sparseResidencyImage3D)
+            REND_HAS_FEATURE(SPARSE_RESIDENCY2_SAMPLES, sparseResidency2Samples)
+            REND_HAS_FEATURE(SPARSE_RESIDENCY4_SAMPLES, sparseResidency4Samples)
+            REND_HAS_FEATURE(SPARSE_RESIDENCY8_SAMPLES, sparseResidency8Samples)
+            REND_HAS_FEATURE(SPARSE_RESIDENCY16_SAMPLES, sparseResidency16Samples)
+            REND_HAS_FEATURE(SPARSE_RESIDENCY_ALIASED, sparseResidencyAliased)
+            REND_HAS_FEATURE(VARIABLE_MULTISAMPLE_RATE, variableMultisampleRate)
+            REND_HAS_FEATURE(INHERITED_QUERIES, inheritedQueries)
+            default: return false;
         }
     }
 
-    return device_features;
+    bool has_vk_1_1_feature(const VkPhysicalDeviceVulkan11Features& have, DeviceFeature want)
+    {
+        switch (want)
+        {
+            REND_HAS_FEATURE(STORAGE_BUFFER_16_BIT_ACCESS, storageBuffer16BitAccess)
+            REND_HAS_FEATURE(UNIFORM_AND_STORAGE_BUFFER_16_BIT_ACCESS, uniformAndStorageBuffer16BitAccess)
+            REND_HAS_FEATURE(STORAGE_PUSH_CONSTANT_16, storagePushConstant16)
+            REND_HAS_FEATURE(STORAGE_INPUT_OUTPUT_16, storageInputOutput16)
+            REND_HAS_FEATURE(MULTIVIEW, multiview)
+            REND_HAS_FEATURE(MULTIVIEW_GEOMETRY_SHADER, multiviewGeometryShader)
+            REND_HAS_FEATURE(MULTIVIEW_TESSELLATION_SHADER, multiviewTessellationShader)
+            REND_HAS_FEATURE(VARIABLE_POINTERS_STORAGE_BUFFER, variablePointersStorageBuffer)
+            REND_HAS_FEATURE(VARIABLE_POINTERS, variablePointers)
+            REND_HAS_FEATURE(PROTECTED_MEMORY, protectedMemory)
+            REND_HAS_FEATURE(SAMPLER_YCBCR_CONVERSION, samplerYcbcrConversion)
+            REND_HAS_FEATURE(SHADER_DRAW_PARAMETERS, shaderDrawParameters)
+            default: return false;
+        }
+    }
+
+    bool has_vk_1_2_feature(const VkPhysicalDeviceVulkan12Features& have, DeviceFeature want)
+    {
+        switch(want)
+        {
+            REND_HAS_FEATURE(SAMPLER_MIRROR_CLAMP_TO_EDGE, samplerMirrorClampToEdge)
+            REND_HAS_FEATURE(DRAW_INDIRECT_COUNT, drawIndirectCount)
+            REND_HAS_FEATURE(STORAGE_BUFFER8_BIT_ACCESS, storageBuffer8BitAccess)
+            REND_HAS_FEATURE(UNIFORM_AND_STORAGE_BUFFER8_BIT_ACCESS, uniformAndStorageBuffer8BitAccess)
+            REND_HAS_FEATURE(STORAGE_PUSH_CONSTANT8, storagePushConstant8)
+            REND_HAS_FEATURE(SHADER_BUFFER_INT64_ATOMICS, shaderBufferInt64Atomics)
+            REND_HAS_FEATURE(SHADER_SHARED_INT64_ATOMICS, shaderSharedInt64Atomics)
+            REND_HAS_FEATURE(SHADER_FLOAT16, shaderFloat16)
+            REND_HAS_FEATURE(SHADER_INT8, shaderInt8)
+            REND_HAS_FEATURE(DESCRIPTOR_INDEXING, descriptorIndexing)
+            REND_HAS_FEATURE(SHADER_INPUT_ATTACHMENT_ARRAY_DYNAMIC_INDEXING, shaderInputAttachmentArrayDynamicIndexing)
+            REND_HAS_FEATURE(SHADER_UNIFORM_TEXEL_BUFFER_ARRAY_DYNAMIC_INDEXING, shaderUniformTexelBufferArrayDynamicIndexing)
+            REND_HAS_FEATURE(SHADER_STORAGE_TEXEL_BUFFER_ARRAY_DYNAMIC_INDEXING, shaderStorageTexelBufferArrayDynamicIndexing)
+            REND_HAS_FEATURE(SHADER_UNIFORM_BUFFER_ARRAY_NON_UNIFORM_INDEXING, shaderUniformBufferArrayNonUniformIndexing)
+            REND_HAS_FEATURE(SHADER_SAMPLED_IMAGE_ARRAY_NON_UNIFORM_INDEXING, shaderSampledImageArrayNonUniformIndexing)
+            REND_HAS_FEATURE(SHADER_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING, shaderStorageBufferArrayNonUniformIndexing)
+            REND_HAS_FEATURE(SHADER_STORAGE_IMAGE_ARRAY_NON_UNIFORM_INDEXING, shaderStorageImageArrayNonUniformIndexing)
+            REND_HAS_FEATURE(SHADER_INPUT_ATTACHMENT_ARRAY_NON_UNIFORM_INDEXING, shaderInputAttachmentArrayNonUniformIndexing)
+            REND_HAS_FEATURE(SHADER_UNIFORM_TEXEL_BUFFER_ARRAY_NON_UNIFORM_INDEXING, shaderUniformTexelBufferArrayNonUniformIndexing)
+            REND_HAS_FEATURE(SHADER_STORAGE_TEXEL_BUFFER_ARRAY_NON_UNIFORM_INDEXING, shaderStorageTexelBufferArrayNonUniformIndexing)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_UNIFORM_BUFFER_UPDATE_AFTER_BIND, descriptorBindingUniformBufferUpdateAfterBind)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_SAMPLED_IMAGE_UPDATE_AFTER_BIND, descriptorBindingSampledImageUpdateAfterBind)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_STORAGE_IMAGE_UPDATE_AFTER_BIND, descriptorBindingStorageImageUpdateAfterBind)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_STORAGE_BUFFER_UPDATE_AFTER_BIND, descriptorBindingStorageBufferUpdateAfterBind)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_UNIFORM_TEXEL_BUFFER_UPDATE_AFTER_BIND, descriptorBindingUniformTexelBufferUpdateAfterBind)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_STORAGE_TEXEL_BUFFER_UPDATE_AFTER_BIND, descriptorBindingStorageTexelBufferUpdateAfterBind)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING, descriptorBindingUpdateUnusedWhilePending)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_PARTIALLY_BOUND, descriptorBindingPartiallyBound)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT, descriptorBindingVariableDescriptorCount)
+            REND_HAS_FEATURE(RUNTIME_DESCRIPTOR_ARRAY, runtimeDescriptorArray)
+            REND_HAS_FEATURE(SAMPLER_FILTER_MINMAX, samplerFilterMinmax)
+            REND_HAS_FEATURE(SCALAR_BLOCK_LAYOUT, scalarBlockLayout)
+            REND_HAS_FEATURE(IMAGELESS_FRAMEBUFFER, imagelessFramebuffer)
+            REND_HAS_FEATURE(UNIFORM_BUFFER_STANDARD_LAYOUT, uniformBufferStandardLayout)
+            REND_HAS_FEATURE(SHADER_SUBGROUP_EXTENDED_TYPES, shaderSubgroupExtendedTypes)
+            REND_HAS_FEATURE(SEPARATE_DEPTH_STENCIL_LAYOUTS, separateDepthStencilLayouts)
+            REND_HAS_FEATURE(HOST_QUERY_RESET, hostQueryReset)
+            REND_HAS_FEATURE(TIMELINE_SEMAPHORE, timelineSemaphore)
+            REND_HAS_FEATURE(BUFFER_DEVICE_ADDRESS, bufferDeviceAddress)
+            REND_HAS_FEATURE(BUFFER_DEVICE_ADDRESS_CAPTURE_REPLAY, bufferDeviceAddressCaptureReplay)
+            REND_HAS_FEATURE(BUFFER_DEVICE_ADDRESS_MULTI_DEVICE, bufferDeviceAddressMultiDevice)
+            REND_HAS_FEATURE(VULKAN_MEMORY_MODEL, vulkanMemoryModel)
+            REND_HAS_FEATURE(VULKAN_MEMORY_MODEL_DEVICE_SCOPE, vulkanMemoryModelDeviceScope)
+            REND_HAS_FEATURE(VULKAN_MEMORY_MODEL_AVAILABILITY_VISIBILITY_CHAINS, vulkanMemoryModelAvailabilityVisibilityChains)
+            REND_HAS_FEATURE(SHADER_OUTPUT_VIEWPORT_INDEX, shaderOutputViewportIndex)
+            REND_HAS_FEATURE(SHADER_OUTPUT_LAYER, shaderOutputLayer)
+            REND_HAS_FEATURE(SUBGROUP_BROADCAST_DYNAMIC_ID, subgroupBroadcastDynamicId)
+            default: return false;
+        }
+    }
+#undef REND_HAS_FEATURE
+}
+
+bool PhysicalDeviceFeatures::has_feature(DeviceFeature want) const
+{
+    if (want >= DeviceFeature::VK_1_0_FEATURES_START && want < DeviceFeature::VK_1_0_FEATURES_END)
+    {
+        return ::has_vk_1_0_feature(vk_1_0_features, want);
+    }
+
+    if (want >= DeviceFeature::VK_1_1_FEATURES_START && want < DeviceFeature::VK_1_1_FEATURES_END)
+    {
+        return ::has_vk_1_1_feature(vk_1_1_features, want);
+    }
+
+    if (want >= DeviceFeature::VK_1_2_FEATURES_START && want < DeviceFeature::VK_1_2_FEATURES_END)
+    {
+        return ::has_vk_1_2_feature(vk_1_2_features, want);
+    }
+
+    return false;
+}
+
+bool PhysicalDeviceFeatures::has_features(const std::vector<DeviceFeature>& want) const
+{
+    return std::ranges::all_of(want, [&](auto feature)
+    {
+        return has_feature(feature);
+    });
 }

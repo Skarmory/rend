@@ -1,13 +1,12 @@
 #include "rend/core/gpu_resource.h"
 
-#include <functional>
 #include <cstdint>
 
 using namespace rend;
 
 namespace
 {
-    static uint32_t _unnamed_resource_count = 0;
+    uint32_t _unnamed_resource_count = 0;
 }
 
 GPUResource::GPUResource(const std::string& name)

@@ -3,7 +3,6 @@
 
 #include "rend/rend_api.h"
 #include "rend/core/containers/data_array.h"
-#include "rend/core/descriptor_set_layout.h"
 #include "rend/core/draw_item.h"
 #include "rend/core/frame.h"
 #include "rend/core/material.h"
@@ -25,26 +24,23 @@
 namespace rend
 {
 
-class DescriptorPool;
 class DescriptorSet;
-class DrawPass;
+class DescriptorSetLayout;
 class Framebuffer;
 class GPUBuffer;
 class GPUTexture;
 class Pipeline;
 class PipelineLayout;
 class RenderPass;
-class RenderStrategy;
 class Shader;
 class Window;
 struct BufferInfo;
-struct DescriptorSetInfo;
+struct DescriptorSetLayoutInfo;
 struct FramebufferInfo;
 struct PipelineInfo;
 struct PipelineLayoutInfo;
 struct RenderPassInfo;
 struct RendInitInfo;
-struct SubPassInfo;
 struct TextureInfo;
 
 class REND_API Renderer
@@ -57,7 +53,7 @@ public:
     Window* get_window(void) const;
 
     void add_draw_item(const DrawItem& draw_item);
-    void add_pre_render_task(std::function<void(void)> task_func);
+    void add_pre_render_task(const std::function<void(void)>& task_func);
     //void add_point_light(glm::vec3 position, const PointLight& light);
     //void set_camera(const CameraData& camera);
     PresentationMode get_presentation_mode(void) const;

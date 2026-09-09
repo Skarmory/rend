@@ -3,7 +3,6 @@
 
 #include "rend/rend_api.h"
 #include "rend/core/gpu_resource.h"
-#include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
 #include <string>
@@ -17,7 +16,7 @@ class REND_API Mesh : public GPUResource, public RendObject
 {
     public:
         Mesh(const std::string& name, GPUBuffer* vertex_buffer, GPUBuffer* index_buffer);
-        ~Mesh(void);
+        ~Mesh(void) = default;
 
         GPUBuffer* get_vertex_buffer(void) const;
         GPUBuffer* get_index_buffer(void) const;

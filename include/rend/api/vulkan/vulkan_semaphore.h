@@ -1,7 +1,6 @@
 #ifndef REND_API_VULKAN_VULKAN_SEMAPHORE_H
 #define REND_API_VULKAN_VULKAN_SEMAPHORE_H
 
-#include "rend/core/rend_defs.h"
 #include <string>
 #include <vulkan/vulkan.h>
 

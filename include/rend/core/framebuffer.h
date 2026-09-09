@@ -2,12 +2,11 @@
 #define REND_CORE_FRAME_BUFFER_H
 
 #include "rend/rend_api.h"
-#include "rend/api/vulkan/swapchain_acquire.h"
 #include "rend/core/gpu_resource.h"
-#include "rend/core/rend_constants.h"
 #include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
+#include <stdint.h>
 #include <string>
 #include <vector>
 
@@ -34,7 +33,7 @@ struct FramebufferInfo
 class REND_API Framebuffer : public GPUResource, public RendObject
 {
 public:
-    Framebuffer(const std::string& name, const FramebufferInfo& info);
+    Framebuffer(const std::string& name, FramebufferInfo info);
     virtual ~Framebuffer(void) = default;
     Framebuffer(const Framebuffer&)            = delete;
     Framebuffer(Framebuffer&&)                 = delete;

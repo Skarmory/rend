@@ -1,16 +1,14 @@
 #include "rend/core/shader_set.h"
 
+#include <utility>
+
 using namespace rend;
 
-ShaderSet::ShaderSet(const std::string& name, const ShaderSetInfo& info, PipelineLayout* layout)
+ShaderSet::ShaderSet(const std::string& name, ShaderSetInfo info, PipelineLayout* layout)
     :
         GPUResource(name),
-        _info(info),
+        _info(std::move(info)),
         _pipeline_layout(layout)
-{
-}
-
-ShaderSet::~ShaderSet(void)
 {
 }
 

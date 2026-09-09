@@ -1,10 +1,11 @@
 #include "rend/api/vulkan/vulkan_semaphore.h"
 
-#include "rend/api/vulkan/logical_device.h"
 #include "rend/api/vulkan/vulkan_device_context.h"
 #include "rend/api/vulkan/vulkan_helper_funcs.h"
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_manager.h"
+
+#include <cstdint>
 
 using namespace rend;
 
@@ -19,7 +20,7 @@ Semaphore::Semaphore(const std::string& name, VulkanDeviceContext& ctx, VkPipeli
 
 #if DEBUG
     core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "SEMAPHORE | Creating semaphore (" + _name + ")");
-    _ctx->set_debug_name(name, VK_OBJECT_TYPE_SEMAPHORE, (uint64_t)_vk_semaphore);
+    _ctx->set_debug_name(name, VK_OBJECT_TYPE_SEMAPHORE, reinterpret_cast<uint64_t>(_vk_semaphore));
 #endif
 }
 

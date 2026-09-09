@@ -5,7 +5,7 @@
 #include "rend/api/vulkan/vulkan_descriptor_set_info.h"
 #include "rend/core/descriptor_set.h"
 
-#include <vulkan/vulkan.h>
+#include <string>
 
 namespace rend
 {

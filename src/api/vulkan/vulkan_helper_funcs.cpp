@@ -4,13 +4,14 @@
 #include "rend/api/vulkan/vulkan_renderer.h"
 #include "rend/core/renderer.h"
 
+#include <algorithm>
+#include <array>
 #include <cassert>
 #include <iostream>
-#include <unordered_set>
 
 using namespace rend;
 
-std::unordered_set<VkFormat> depth_formats =
+constexpr std::array depth_formats =
 {
     VK_FORMAT_D16_UNORM,
     VK_FORMAT_D16_UNORM_S8_UINT,
@@ -20,7 +21,7 @@ std::unordered_set<VkFormat> depth_formats =
     VK_FORMAT_D32_SFLOAT_S8_UINT
 };
 
-std::unordered_set<VkFormat> stencil_formats =
+constexpr std::array stencil_formats =
 {
     VK_FORMAT_S8_UINT,
     VK_FORMAT_D16_UNORM_S8_UINT,
@@ -31,10 +32,14 @@ std::unordered_set<VkFormat> stencil_formats =
 VkImageType vulkan_helpers::find_image_type(VkExtent3D extent)
 {
     if(extent.depth > 1)
+    {
         return VK_IMAGE_TYPE_3D;
+    }
 
     if(extent.height > 1)
+    {
         return VK_IMAGE_TYPE_2D;
+    }
 
     return VK_IMAGE_TYPE_1D;
 }
@@ -53,7 +58,17 @@ VkImageViewType vulkan_helpers::find_image_view_type(VkImageType image_type, boo
         }
         case VK_IMAGE_TYPE_3D:
         {
-            return (cube && array ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY : (cube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_3D));
+            if (cube && array)
+            {
+                if (array)
+                {
+                    return VK_IMAGE_VIEW_TYPE_CUBE_ARRAY;
+                }
+
+                return VK_IMAGE_VIEW_TYPE_CUBE;
+            }
+
+            return VK_IMAGE_VIEW_TYPE_3D;
         }
         case VK_IMAGE_TYPE_MAX_ENUM:
             return VK_IMAGE_VIEW_TYPE_MAX_ENUM;
@@ -65,8 +80,8 @@ VkImageViewType vulkan_helpers::find_image_view_type(VkImageType image_type, boo
 VkImageAspectFlags vulkan_helpers::find_image_aspects(VkFormat format)
 {
     VkImageAspectFlags flags = 0;
-    bool is_depth_format   = depth_formats.find(format) != depth_formats.end();
-    bool is_stencil_format = stencil_formats.find(format) != stencil_formats.end();
+    bool is_depth_format   = std::ranges::contains(depth_formats, format);
+    bool is_stencil_format = std::ranges::contains(stencil_formats, format);
 
     if(!is_depth_format && !is_stencil_format)
     {
@@ -75,9 +90,14 @@ VkImageAspectFlags vulkan_helpers::find_image_aspects(VkFormat format)
     else
     {
         if(is_depth_format)
+        {
             flags |= VK_IMAGE_ASPECT_DEPTH_BIT;
+        }
+
         if(is_stencil_format)
+        {
             flags |= VK_IMAGE_ASPECT_STENCIL_BIT;
+        }
     }
 
     return flags;
@@ -87,15 +107,15 @@ VkAttachmentDescription vulkan_helpers::convert_attachment_description(const Att
 {
     return
     VkAttachmentDescription{
-        0,
-        convert_format(info.format),
-        convert_sample_count(info.samples),
-        convert_load_op(info.load_op),
-        convert_store_op(info.store_op),
-        convert_load_op(info.stencil_load_op),
-        convert_store_op(info.stencil_store_op),
-        convert_image_layout(info.initial_layout),
-        convert_image_layout(info.final_layout)
+        .flags          = 0,
+        .format         = convert_format(info.format),
+        .samples        = convert_sample_count(info.samples),
+        .loadOp         = convert_load_op(info.load_op),
+        .storeOp        = convert_store_op(info.store_op),
+        .stencilLoadOp  = convert_load_op(info.stencil_load_op),
+        .stencilStoreOp = convert_store_op(info.stencil_store_op),
+        .initialLayout  = convert_image_layout(info.initial_layout),
+        .finalLayout    = convert_image_layout(info.final_layout)
     };
 }
 
@@ -111,17 +131,17 @@ VkFormat vulkan_helpers::convert_format(Format format)
         case Format::D24_S8: return VK_FORMAT_D24_UNORM_S8_UINT;
         case Format::SWAPCHAIN:
         {
-            rend::VulkanRenderer& rr = static_cast<rend::VulkanRenderer&>(rend::Renderer::get_instance());
-            return convert_format(rr.get_swapchain()->get_format());
+            auto& renderer = static_cast<rend::VulkanRenderer&>(rend::Renderer::get_instance());
+            return convert_format(renderer.get_swapchain()->get_format());
         }
     }
 
     return VK_FORMAT_MAX_ENUM;
 }
 
-VkShaderStageFlagBits vulkan_helpers::convert_shader_stage(ShaderStage type)
+VkShaderStageFlagBits vulkan_helpers::convert_shader_stage(ShaderStage stage)
 {
-    switch(type)
+    switch(stage)
     {
         case ShaderStage::SHADER_STAGE_VERTEX: return VK_SHADER_STAGE_VERTEX_BIT;
         case ShaderStage::SHADER_STAGE_FRAGMENT: return VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -131,7 +151,7 @@ VkShaderStageFlagBits vulkan_helpers::convert_shader_stage(ShaderStage type)
         case ShaderStage::SHADER_STAGE_COMPUTE: return VK_SHADER_STAGE_COMPUTE_BIT;
         case ShaderStage::SHADER_STAGE_NONE:
         default:
-            return (VkShaderStageFlagBits)0;
+            return static_cast<VkShaderStageFlagBits>(0);
     }
 }
 
@@ -140,7 +160,7 @@ VkShaderStageFlags vulkan_helpers::convert_shader_stages(ShaderStages stages)
     VkShaderStageFlags ret_flags = 0;
     uint32_t flag_check = 1;
 
-    while(flag_check)
+    while (flag_check != 0u)
     {
         ret_flags |= convert_shader_stage(static_cast<ShaderStage>(stages & flag_check));
         flag_check <<= 1;
@@ -166,9 +186,9 @@ VkImageLayout vulkan_helpers::convert_image_layout(ImageLayout layout)
     return VK_IMAGE_LAYOUT_UNDEFINED;
 }
 
-VkAttachmentLoadOp vulkan_helpers::convert_load_op(LoadOp op)
+VkAttachmentLoadOp vulkan_helpers::convert_load_op(LoadOp load_op)
 {
-    switch(op)
+    switch(load_op)
     {
         case LoadOp::LOAD: return VK_ATTACHMENT_LOAD_OP_LOAD;
         case LoadOp::CLEAR: return VK_ATTACHMENT_LOAD_OP_CLEAR;
@@ -178,9 +198,9 @@ VkAttachmentLoadOp vulkan_helpers::convert_load_op(LoadOp op)
     return VK_ATTACHMENT_LOAD_OP_DONT_CARE;
 }
 
-VkAttachmentStoreOp vulkan_helpers::convert_store_op(StoreOp op)
+VkAttachmentStoreOp vulkan_helpers::convert_store_op(StoreOp store_op)
 {
-    switch(op)
+    switch(store_op)
     {
         case StoreOp::STORE: return VK_ATTACHMENT_STORE_OP_STORE;
         case StoreOp::DONT_CARE: return VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -221,7 +241,7 @@ VkAccessFlags vulkan_helpers::convert_memory_accesses(MemoryAccesses accesses)
     VkAccessFlags ret_flags = 0;
     uint32_t flag_check = 1;
 
-    while(flag_check)
+    while (flag_check != 0u)
     {
         ret_flags |= convert_memory_access(static_cast<MemoryAccess>(accesses & flag_check));
         flag_check <<= 1;
@@ -270,7 +290,7 @@ VkPipelineStageFlags vulkan_helpers::convert_pipeline_stages(PipelineStages stag
     VkPipelineStageFlags ret_flags = 0;
     uint32_t flag_check = 1;
 
-    while(flag_check)
+    while (flag_check != 0u)
     {
         ret_flags |= convert_pipeline_stage(static_cast<PipelineStage>(stages & flag_check));
         flag_check <<= 1;
@@ -438,9 +458,9 @@ VkBlendFactor vulkan_helpers::convert_blend_factor(BlendFactor factor)
     return VK_BLEND_FACTOR_MAX_ENUM;
 }
 
-VkBlendOp vulkan_helpers::convert_blend_op(BlendOp op)
+VkBlendOp vulkan_helpers::convert_blend_op(BlendOp blend_op)
 {
-    switch(op)
+    switch(blend_op)
     {
         case BlendOp::ADD: return VK_BLEND_OP_ADD;
         case BlendOp::SUBTRACT: return VK_BLEND_OP_SUBTRACT;
@@ -485,12 +505,12 @@ ImageLayout vulkan_helpers::convert_image_layout(VkImageLayout layout)
         case VK_IMAGE_LAYOUT_PRESENT_SRC_KHR: return ImageLayout::PRESENT;
 
         case VK_IMAGE_LAYOUT_MAX_ENUM:
-            std::cerr << "Invalid VkImageLayout (" << stringify(layout) << ") for conversion" << std::endl;
+            std::cerr << "Invalid VkImageLayout (" << stringify(layout) << ") for conversion\n";
             assert("Invalid conversion" || true);
             return ImageLayout::UNDEFINED;
 
         default:
-            std::cerr << "Unsupported VkImageLayout (" << stringify(layout) << ") for conversion" << std::endl;
+            std::cerr << "Unsupported VkImageLayout (" << stringify(layout) << ") for conversion\n";
             assert("Invalid conversion" || true);
             return ImageLayout::UNDEFINED;
     }
@@ -510,7 +530,7 @@ uint32_t vulkan_helpers::convert_sample_count(VkSampleCountFlagBits samples)
         case VK_SAMPLE_COUNT_32_BIT: return 32;
         case VK_SAMPLE_COUNT_64_BIT: return 64;
         case VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM:
-            std::cerr << "Invalid VkSampleCountFlagBits (" << stringify(samples) << ") for conversion" << std::endl;
+            std::cerr << "Invalid VkSampleCountFlagBits (" << stringify(samples) << ") for conversion\n";
             assert("Invalid conversion" || true);
     }
 
@@ -528,7 +548,7 @@ Format vulkan_helpers::convert_format(VkFormat format)
         case VK_FORMAT_R32G32_SFLOAT: return Format::R32G32_SFLOAT;
         case VK_FORMAT_D24_UNORM_S8_UINT: return Format::D24_S8;
         default:
-            std::cerr << "Unsupported VkFormat passed for conversion: enum number " << format << std::endl;
+            std::cerr << "Unsupported VkFormat passed for conversion: enum number " << format << "\n";
             assert("Unsupported VkFormat" || true);
     }
 
@@ -538,12 +558,12 @@ Format vulkan_helpers::convert_format(VkFormat format)
 VkBufferUsageFlags vulkan_helpers::convert_buffer_usage_flags(BufferUsage usage)
 {
     VkImageUsageFlags ret{ 0 };
-    uint32_t value{ (uint32_t)usage };
+    uint32_t value{ static_cast<uint32_t>(usage) };
     uint32_t check{ 1 };
 
     while (value != 0 && check != 0)
     {
-        if (value & check)
+        if ((value & check) != 0u)
         {
             switch (static_cast<BufferUsage>(check))
             {
@@ -652,59 +672,72 @@ VkVertexInputBindingDescription vulkan_helpers::convert_vertex_binding_info(cons
 
 VkMemoryAllocateInfo vulkan_helpers::gen_memory_allocate_info(void)
 {
-    VkMemoryAllocateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    info.pNext = nullptr;
+    VkMemoryAllocateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+        .pNext = nullptr
+    };
 
     return info;
 }
 
 VkSamplerCreateInfo vulkan_helpers::gen_sampler_create_info(void)
 {
-    VkSamplerCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkSamplerCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkImageCreateInfo vulkan_helpers::gen_image_create_info(void)
 {
-    VkImageCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkImageCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .samples = VK_SAMPLE_COUNT_1_BIT
+    };
 
     return info;
 }
 
 VkImageViewCreateInfo vulkan_helpers::gen_image_view_create_info(void)
 {
-    VkImageViewCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkImageViewCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkBufferCreateInfo vulkan_helpers::gen_buffer_create_info(void)
 {
-    VkBufferCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkBufferCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkShaderModuleCreateInfo vulkan_helpers::gen_shader_module_create_info(void)
 {
-    VkShaderModuleCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkShaderModuleCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
@@ -856,210 +889,256 @@ VkPhysicalDeviceVulkan12Features vulkan_helpers::gen_vk_1_2_features(void)
 
 VkPipelineLayoutCreateInfo vulkan_helpers::gen_pipeline_layout_create_info(void)
 {
-    VkPipelineLayoutCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineLayoutCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkPipelineShaderStageCreateInfo vulkan_helpers::gen_shader_stage_create_info(void)
 {
-    VkPipelineShaderStageCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineShaderStageCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .stage = VK_SHADER_STAGE_VERTEX_BIT
+    };
 
     return info;
 }
 
 VkPipelineVertexInputStateCreateInfo vulkan_helpers::gen_vertex_input_state_create_info(void)
 {
-    VkPipelineVertexInputStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineVertexInputStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkPipelineInputAssemblyStateCreateInfo vulkan_helpers::gen_input_assembly_state_create_info(void)
 {
-    VkPipelineInputAssemblyStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineInputAssemblyStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkPipelineTessellationStateCreateInfo vulkan_helpers::gen_tessellation_state_create_info(void)
 {
-    VkPipelineTessellationStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineTessellationStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkPipelineViewportStateCreateInfo vulkan_helpers::gen_viewport_state_create_info(void)
 {
-    VkPipelineViewportStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineViewportStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkPipelineRasterizationStateCreateInfo vulkan_helpers::gen_rasterisation_state_create_info(void)
 {
-    VkPipelineRasterizationStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineRasterizationStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkPipelineMultisampleStateCreateInfo vulkan_helpers::gen_multisample_state_create_info(void)
 {
-    VkPipelineMultisampleStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineMultisampleStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT
+    };
 
     return info;
 }
 
 VkPipelineDepthStencilStateCreateInfo vulkan_helpers::gen_depth_stencil_state_create_info(void)
 {
-    VkPipelineDepthStencilStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineDepthStencilStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkPipelineColorBlendStateCreateInfo vulkan_helpers::gen_colour_blend_state_create_info(void)
 {
-    VkPipelineColorBlendStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineColorBlendStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkPipelineDynamicStateCreateInfo vulkan_helpers::gen_dynamic_state_create_info(void)
 {
-    VkPipelineDynamicStateCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkPipelineDynamicStateCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkGraphicsPipelineCreateInfo vulkan_helpers::gen_graphics_pipeline_create_info(void)
 {
-    VkGraphicsPipelineCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkGraphicsPipelineCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkCommandPoolCreateInfo vulkan_helpers::gen_command_pool_create_info(void)
 {
-    VkCommandPoolCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkCommandPoolCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkEventCreateInfo vulkan_helpers::gen_event_create_info(void)
 {
-    VkEventCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_EVENT_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkEventCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_EVENT_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkFenceCreateInfo vulkan_helpers::gen_fence_create_info(void)
 {
-    VkFenceCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkFenceCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkSemaphoreCreateInfo vulkan_helpers::gen_semaphore_create_info(void)
 {
-    VkSemaphoreCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkSemaphoreCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkDescriptorSetLayoutCreateInfo vulkan_helpers::gen_descriptor_set_layout_create_info(void)
 {
-    VkDescriptorSetLayoutCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkDescriptorSetLayoutCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkDescriptorPoolCreateInfo vulkan_helpers::gen_descriptor_pool_create_info(void)
 {
-    VkDescriptorPoolCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkDescriptorPoolCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkFramebufferCreateInfo vulkan_helpers::gen_framebuffer_create_info(void)
 {
-    VkFramebufferCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkFramebufferCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkRenderPassCreateInfo vulkan_helpers::gen_render_pass_create_info(void)
 {
-    VkRenderPassCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkRenderPassCreateInfo info =
+    {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0
+    };
 
     return info;
 }
 
 VkSwapchainCreateInfoKHR vulkan_helpers::gen_swapchain_create_info(void)
 {
-    VkSwapchainCreateInfoKHR info = {};
-    info.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-    info.pNext = nullptr;
-    info.flags = 0;
+    VkSwapchainCreateInfoKHR info =
+    {
+        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+        .pNext = nullptr,
+        .flags = 0,
+        .preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR,
+        .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
+    };
 
     return info;
 }

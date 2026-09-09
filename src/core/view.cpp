@@ -1,24 +1,25 @@
 #include "rend/core/view.h"
 
-#include <sstream>
-#include <string>
-
 #include "rend/core/descriptor_set.h"
 #include "rend/core/renderer.h"
 
+#include <sstream>
+#include <string>
+#include <utility>
+
 using namespace rend;
 
-View::View(const std::string& name, const ViewInfo& info)
+View::View(const std::string& name, ViewInfo info)
     :
         GPUResource(name),
-        _info(info)
+        _info(std::move(info))
 {
-    auto& rr = Renderer::get_instance();
+    auto& renderer = Renderer::get_instance();
 
-    std::stringstream ss;
-    ss << name << " descriptor set";
+    std::stringstream sstream;
+    sstream << name << " descriptor set";
 
-    _descriptor_set = rr.create_descriptor_set(ss.str(), *_info.descriptor_set_layout);
+    _descriptor_set = renderer.create_descriptor_set(sstream.str(), *_info.descriptor_set_layout);
 
     for(auto& descriptor : _info.descriptors)
     {

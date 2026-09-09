@@ -1,17 +1,17 @@
 #include "rend/core/framebuffer.h"
 
-#include "rend/core/gpu_texture.h"
-#include "rend/core/renderer.h"
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_helper_funcs.h"
 #include "rend/core/logging/log_manager.h"
 
+#include <utility>
+
 using namespace rend;
 
-Framebuffer::Framebuffer(const std::string& name, const FramebufferInfo& info)
+Framebuffer::Framebuffer(const std::string& name, FramebufferInfo info)
     :
         GPUResource(name),
-        _info(info)
+        _info(std::move(info))
 {
 #if DEBUG
     core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "FRAMEBUFFER | Create framebuffer (" + name + ") with params: " + core::logging::to_string(_info));

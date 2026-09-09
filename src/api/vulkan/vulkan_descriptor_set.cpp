@@ -1,6 +1,7 @@
 #include "rend/api/vulkan/vulkan_descriptor_set.h"
 
 #include "rend/api/vulkan/vulkan_renderer.h"
+#include "rend/core/renderer.h"
 
 using namespace rend;
 
@@ -18,6 +19,6 @@ const VulkanDescriptorSetInfo& VulkanDescriptorSet::vk_set_info(void) const
 
 void VulkanDescriptorSet::write_bindings(void) const
 {
-    auto& rr = static_cast<VulkanRenderer&>(Renderer::get_instance());
-    rr.write_descriptor_bindings(*this);
+    auto& renderer = static_cast<VulkanRenderer&>(Renderer::get_instance());
+    renderer.write_descriptor_bindings(*this);
 }

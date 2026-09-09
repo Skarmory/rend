@@ -4,14 +4,10 @@
 #include "rend/core/render_pass.h"
 
 #include <string>
-#include <vector>
 #include <vulkan/vulkan.h>
 
 namespace rend
 {
-
-class GPUTexture;
-class VulkanSubPass;
 
 class VulkanRenderPass : public RenderPass 
 {
@@ -19,7 +15,7 @@ class VulkanRenderPass : public RenderPass
 
 public:
     VulkanRenderPass(const std::string& name, const RenderPassInfo& info, VkRenderPass vk_handle);
-    ~VulkanRenderPass(void);
+    ~VulkanRenderPass(void) = default;
 
     VkRenderPass vk_handle(void) const;
 

@@ -1,7 +1,5 @@
 #include "rend/core/mesh.h"
 
-#include "rend/core/gpu_buffer.h"
-
 using namespace rend;
 
 Mesh::Mesh(const std::string& name, GPUBuffer* vertex_buffer, GPUBuffer* index_buffer)
@@ -9,10 +7,6 @@ Mesh::Mesh(const std::string& name, GPUBuffer* vertex_buffer, GPUBuffer* index_b
         GPUResource(name),
         _vertex_buffer(vertex_buffer),
         _index_buffer(index_buffer)
-{
-}
-
-Mesh::~Mesh(void)
 {
 }
 

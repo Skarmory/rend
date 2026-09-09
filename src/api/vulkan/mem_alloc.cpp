@@ -12,8 +12,3 @@ MemAlloc::MemAlloc(MemAllocatorBase& owner, uint32_t offset, size_t size_bytes)
     , _owner(&owner)
 {
 }
-
-MemAlloc::~MemAlloc(void)
-{
-    // TODO: Add stuff
-}

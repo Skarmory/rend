@@ -5,9 +5,9 @@
 #include "rend/core/descriptor_update_rate.h"
 #include "rend/core/descriptor_set_layout_binding.h"
 #include "rend/core/gpu_resource.h"
-#include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
+#include <stdint.h>
 #include <string>
 #include <vector>
 
@@ -23,7 +23,7 @@ struct DescriptorSetLayoutInfo
 class REND_API DescriptorSetLayout : public GPUResource, public RendObject
 {
 public:
-    explicit DescriptorSetLayout(const std::string& name, const DescriptorSetLayoutInfo& info);
+    DescriptorSetLayout(const std::string& name, DescriptorSetLayoutInfo info);
     virtual ~DescriptorSetLayout(void) = default;
     DescriptorSetLayout(const DescriptorSetLayout&) = delete;
     DescriptorSetLayout(DescriptorSetLayout&&) = delete;

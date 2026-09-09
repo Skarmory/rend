@@ -5,12 +5,14 @@
 #include "rend/core/logging/log_helper_funcs.h"
 #include "rend/core/logging/log_manager.h"
 
+#include <utility>
+
 using namespace rend;
 
-RenderPass::RenderPass(const std::string& name, const RenderPassInfo& info)
+RenderPass::RenderPass(const std::string& name, RenderPassInfo info)
     :
         GPUResource(name),
-        _info(info)
+        _info(std::move(info))
 {
 #ifdef DEBUG
     core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "RENDER PASS | Created render pass with params: " + rend::core::logging::to_string(_info));

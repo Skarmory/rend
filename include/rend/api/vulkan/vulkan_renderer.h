@@ -13,24 +13,14 @@
 
 #include "rend/core/containers/data_array.h"
 #include "rend/core/containers/data_pool.h"
-#include "rend/core/descriptor_set.h"
-#include "rend/core/descriptor_set_layout.h"
 #include "rend/core/draw_item.h"
-#include "rend/core/framebuffer.h"
-#include "rend/core/gpu_buffer.h"
-#include "rend/core/gpu_texture.h"
-#include "rend/core/pipeline.h"
-#include "rend/core/pipeline_layout.h"
-#include "rend/core/rend.h"
-#include "rend/core/render_pass.h"
 #include "rend/core/render_strategy.h"
 #include "rend/core/renderer.h"
 #include "rend/core/rend_defs.h"
-#include "rend/core/shader.h"
-#include "rend/core/texture_info.h"
 #include "rend/core/view.h"
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -39,13 +29,21 @@
 namespace rend
 {
 
+class DescriptorSet;
+class DrawPass;
+class Framebuffer;
+class GPUTexture;
 class Swapchain;
-class CommandPool;
 class VulkanDeviceContext;
-class Window;
+struct FrameData;
+struct FramebufferInfo;
 
 class VulkanRenderer : public Renderer
 {
+
+using DrawItemsByStrategy = std::unordered_map<RenderStrategy*, std::vector<DrawItem*>>;
+using DrawItemsByView = std::unordered_map<View*, DrawItemsByStrategy>;
+
 public:
     VulkanRenderer(void) = default;
     ~VulkanRenderer(void) = default;
@@ -104,14 +102,16 @@ protected:
 
 private:
     [[nodiscard]] Framebuffer*   _create_framebuffer(const std::string& name, const FramebufferInfo& info);
-    [[nodiscard]] PerPassData    _create_per_pass_data(const Framebuffer& fb, const ColourClear& colour_clear, const DepthStencilClear& depth_clear, const RenderArea& render_area);
+    [[nodiscard]] PerPassData    _create_per_pass_data(const Framebuffer& framebuffer, const ColourClear& colour_clear, const DepthStencilClear& depth_clear, const RenderArea& render_area);
 
     VulkanBuffer* _create_staging_buffer(void);
     void _destroy_staging_buffer(VulkanBuffer* buffer);
 
-    void _process_pre_render_tasks(void);
-    std::unordered_map<View*, std::unordered_map<RenderStrategy*, std::vector<DrawItem*>>> _sort_draw_items(void);
-    void _process_draw_items(void);
+    void            _process_pre_render_tasks(void);
+    DrawItemsByView _group_draw_items(void);
+    void            _process_draw_items(void);
+
+    static void     _process_draw_pass(FrameData& frame_res, DrawPass& draw_pass, View& view, PerPassData& ppd, std::span<DrawItem* const> draw_items);
 
 private: // vars
     static const int _STAGING_BUFFERS_MAX = 8;

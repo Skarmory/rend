@@ -7,7 +7,6 @@
 #include <GLFW/glfw3.h>
 
 #include <cstdint>
-#include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -46,8 +45,8 @@ VulkanInstance::VulkanInstance(const std::vector<const char*>& extensions, const
         throw std::runtime_error(error_string.str());
     }
 
-    _ext_funcs.pfnCreateDebugUtilsMessengerEXT = (PFN_vkCreateDebugUtilsMessengerEXT) vkGetInstanceProcAddr(_vk_instance, "vkCreateDebugUtilsMessengerEXT");
-    _ext_funcs.pfnDestroyDebugUtilsMessengerEXT = (PFN_vkDestroyDebugUtilsMessengerEXT) vkGetInstanceProcAddr(_vk_instance, "vkDestroyDebugUtilsMessengerEXT");
+    _ext_funcs.pfnCreateDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(_vk_instance, "vkCreateDebugUtilsMessengerEXT"));
+    _ext_funcs.pfnDestroyDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(_vk_instance, "vkDestroyDebugUtilsMessengerEXT"));
 }
 
 VulkanInstance::~VulkanInstance(void)
@@ -67,19 +66,19 @@ void VulkanInstance::enumerate_physical_devices(std::vector<VkPhysicalDevice>& d
 
 void VulkanInstance::create_surface(const Window& window)
 {
-    glfwCreateWindowSurface(_vk_instance, (GLFWwindow*)window.get_handle(), nullptr, &_vk_surface);
+    glfwCreateWindowSurface(_vk_instance, static_cast<GLFWwindow*>(window.get_handle()), nullptr, &_vk_surface);
 }
 
 VkDebugUtilsMessengerEXT VulkanInstance::create_debug_utils_messenger(const VkDebugUtilsMessengerCreateInfoEXT& create_info) const
 {
     VkDebugUtilsMessengerEXT messenger;
-    _ext_funcs.pfnCreateDebugUtilsMessengerEXT(_vk_instance, &create_info, NULL, &messenger);
+    _ext_funcs.pfnCreateDebugUtilsMessengerEXT(_vk_instance, &create_info, nullptr, &messenger);
     return messenger;
 }
 
 void VulkanInstance::destroy_debug_utils_messenger(VkDebugUtilsMessengerEXT messenger) const
 {
-    _ext_funcs.pfnDestroyDebugUtilsMessengerEXT(_vk_instance, messenger, NULL);
+    _ext_funcs.pfnDestroyDebugUtilsMessengerEXT(_vk_instance, messenger, nullptr);
 }
 
 VkInstance VulkanInstance::get_handle(void) const

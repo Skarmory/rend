@@ -3,18 +3,18 @@
 
 #include "rend/rend_api.h"
 #include "rend/core/gpu_resource.h"
+#include "rend/core/rend_constants.h"
 #include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
+#include <cstdint>
 #include <string>
-#include <vector>
 
 namespace rend
 {
 
-class PipelineLayout;
 class RenderPass;
-class Shader;
+class ShaderSet;
 
 struct PipelineInfo
 {

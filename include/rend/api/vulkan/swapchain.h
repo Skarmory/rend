@@ -1,15 +1,13 @@
 #ifndef REND_API_VULKAN_SWAPCHAIN_H
 #define REND_API_VULKAN_SWAPCHAIN_H
 
-#include "rend/api/vulkan/queue_family.h"
-#include "rend/api/vulkan/swapchain_acquire.h"
 #include "rend/api/vulkan/swapchain_present.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 #include "rend/core/containers/data_pool.h"
-#include "rend/core/containers/ring_buffer.h"
 #include "rend/core/rend_defs.h"
 #include "rend/core/texture_info.h"
 
+#include <stdint.h>
 #include <string>
 #include <vector>
 #include <vulkan/vulkan.h>
@@ -17,12 +15,9 @@
 namespace rend
 {
 
-class Fence;
-class GPUTexture;
-class LogicalDevice;
-class RenderTarget;
-class Semaphore;
+class SwapchainAcquire;
 class VulkanDeviceContext;
+enum class QueueType;
 
 class Swapchain
 {
@@ -52,11 +47,12 @@ private:
     StatusCode         _create(void);
     void               _clean_up_images(void);
     StatusCode         _get_images(void);
-    VkSurfaceFormatKHR _find_surface_format(const std::vector<VkSurfaceFormatKHR>& surface_formats);
-    VkPresentModeKHR   _find_present_mode(const std::vector<VkPresentModeKHR>& present_modes);
-    uint32_t           _find_image_count(uint32_t desired_images, const VkSurfaceCapabilitiesKHR& surface_caps);
     TextureHandle      _register_swapchain_image(const std::string& name, VkImage image);
     void               _unregister_swapchain_image(TextureHandle texture_handle);
+
+    static VkSurfaceFormatKHR _find_surface_format(const std::vector<VkSurfaceFormatKHR>& surface_formats);
+    static VkPresentModeKHR   _find_present_mode(const std::vector<VkPresentModeKHR>& present_modes);
+    static uint32_t           _find_image_count(uint32_t desired_images, const VkSurfaceCapabilitiesKHR& surface_caps);
 
 private:
     uint32_t             _desired_image_count { 0 };

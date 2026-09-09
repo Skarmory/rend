@@ -4,18 +4,18 @@
 #include "rend/core/logging/log_manager.h"
 #include "rend/core/rend_defs.h"
 #include "rend/core/texture_info.h"
-#include "rend/api/vulkan/queue_family.h"
 #include "rend/api/vulkan/vulkan_image_info.h"
 #include "rend/api/vulkan/logical_device.h"
 #include "rend/api/vulkan/physical_device.h"
+#include "rend/api/vulkan/swapchain_acquire.h"
 #include "rend/api/vulkan/vulkan_device_context.h"
 #include "rend/api/vulkan/vulkan_helper_funcs.h"
 #include "rend/api/vulkan/vulkan_instance.h"
 #include "rend/api/vulkan/vulkan_semaphore.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 
-#include <cstdint>
 #include <limits>
+#include <new>
 #include <string>
 #include <vector>
 #include <vulkan/vulkan.h>
@@ -26,11 +26,16 @@ namespace
 {
     std::string swapchain_params_to_string(const VkSwapchainCreateInfoKHR& create_info)
     {
-        std::string s = "{ ";
-        s += "min image count: " + std::to_string(create_info.minImageCount);
-        s += " }";
-        return s;
+        std::string str = "{ ";
+        str += "min image count: " + std::to_string(create_info.minImageCount);
+        str += " }";
+        return str;
     }
+}
+
+namespace rend
+{
+    enum class QueueType;
 }
 
 Swapchain::Swapchain(uint32_t desired_images, VulkanDeviceContext& ctx)
@@ -107,10 +112,8 @@ StatusCode Swapchain::acquire(SwapchainAcquire& acquire_resource)
         {
             return StatusCode::SWAPCHAIN_OUT_OF_DATE;
         }
-        else
-        {
-            return StatusCode::SWAPCHAIN_ACQUIRE_ERROR;
-        }
+
+        return StatusCode::SWAPCHAIN_ACQUIRE_ERROR;
     }
 
     return StatusCode::SUCCESS;
@@ -126,7 +129,7 @@ StatusCode Swapchain::present(QueueType type /*, const std::vector<Semaphore*>& 
 
     auto& presentation = _backbuffer_resources.swapchain_presents[_image_idx];
 
-    if(_ctx->get_device()->queue_present(type, { presentation.semaphore }, { this }, { _image_idx }, results))
+    if(_ctx->get_device()->queue_present(type, { presentation.semaphore }, { this }, { _image_idx }, results) != VK_SUCCESS)
     {
         return StatusCode::FAILURE;
     }
@@ -217,12 +220,16 @@ StatusCode Swapchain::_create(void)
         const std::string number_name = std::to_string(i);
         const std::string resize_count_name = std::to_string(_create_count);
         const std::string backbuffer_name = "backbuffer ";
-        std::string name;
+        std::string name = backbuffer_name;
+        name += number_name;
+        name += " resize#";
+        name += resize_count_name;
 
-        name = backbuffer_name + number_name + " resize#" + resize_count_name;
         _backbuffer_resources.backbuffer_handles.push_back(_register_swapchain_image(name, _backbuffer_resources.vk_swapchain_images[i]));
 
-        name = backbuffer_name + number_name + " present semaphore";
+        name = backbuffer_name;
+        name += number_name; 
+        name += " present semaphore";
         presentation.semaphore = new Semaphore(name, *_ctx, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
 
         _backbuffer_resources.swapchain_presents.push_back(presentation);
@@ -248,6 +255,33 @@ void Swapchain::_clean_up_images(void)
     _backbuffer_resources.backbuffer_handles.clear();
     _backbuffer_resources.swapchain_presents.clear();
     _backbuffer_resources.vk_swapchain_images.clear();
+}
+
+TextureHandle Swapchain::_register_swapchain_image(const std::string& name, VkImage image)
+{
+    VulkanImageInfo vk_image_info = _ctx->register_swapchain_image(image, _surface_format.format);
+    auto rend_handle = _backbuffer_resources.backbuffer_textures.acquire();
+    auto* backbuffer_texture = _backbuffer_resources.backbuffer_textures.get(rend_handle);
+    new(backbuffer_texture) VulkanTexture(name, _backbuffer_texture_info, vk_image_info);
+
+#ifdef DEBUG
+    _ctx->set_debug_name(name, VK_OBJECT_TYPE_IMAGE, reinterpret_cast<uint64_t>(vk_image_info.image));
+    core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "SWAPCHAIN | Registered swapchain image: " + name);
+#endif
+
+    return rend_handle;
+}
+
+void Swapchain::_unregister_swapchain_image(TextureHandle texture_handle)
+{
+    auto* texture = _backbuffer_resources.backbuffer_textures.get(texture_handle);
+    _ctx->unregister_swapchain_image(texture->vk_image_info());
+
+#ifdef DEBUG
+    core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "SWAPCHAIN | Unregistered swapchain image: " + texture->name());
+#endif
+
+    _backbuffer_resources.backbuffer_textures.release(texture_handle);
 }
 
 VkSurfaceFormatKHR Swapchain::_find_surface_format(const std::vector<VkSurfaceFormatKHR>& surface_formats)
@@ -297,37 +331,11 @@ uint32_t Swapchain::_find_image_count(uint32_t desired_images, const VkSurfaceCa
     {
         return surface_caps.maxImageCount;
     }
-    else if(surface_caps.minImageCount > 0 && desired_images < surface_caps.minImageCount + 1)
+
+    if(surface_caps.minImageCount > 0 && desired_images < surface_caps.minImageCount + 1)
     {
         return surface_caps.minImageCount + 1;
     }
 
     return desired_images;
-}
-
-TextureHandle Swapchain::_register_swapchain_image(const std::string& name, VkImage image)
-{
-    VulkanImageInfo vk_image_info = _ctx->register_swapchain_image(image, _surface_format.format);
-    auto rend_handle = _backbuffer_resources.backbuffer_textures.acquire();
-    auto* backbuffer_texture = _backbuffer_resources.backbuffer_textures.get(rend_handle);
-    new(backbuffer_texture) VulkanTexture(name, _backbuffer_texture_info, vk_image_info);
-
-#ifdef DEBUG
-    _ctx->set_debug_name(name, VK_OBJECT_TYPE_IMAGE, (uint64_t)vk_image_info.image);
-    core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "SWAPCHAIN | Registered swapchain image: " + name);
-#endif
-
-    return rend_handle;
-}
-
-void Swapchain::_unregister_swapchain_image(TextureHandle texture_handle)
-{
-    auto* texture = _backbuffer_resources.backbuffer_textures.get(texture_handle);
-    _ctx->unregister_swapchain_image(texture->vk_image_info());
-
-#ifdef DEBUG
-    core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "SWAPCHAIN | Unregistered swapchain image: " + texture->name());
-#endif
-
-    _backbuffer_resources.backbuffer_textures.release(texture_handle);
 }

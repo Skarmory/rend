@@ -1,13 +1,12 @@
 #ifndef REND_VULKAN_DEVICE_CONTEXT_H
 #define REND_VULKAN_DEVICE_CONTEXT_H
 
-#include "rend/core/rend_defs.h"
-#include "rend/api/vulkan/device_features.h"
-#include "rend/api/vulkan/queue_family.h"
 #include "rend/api/vulkan/vulkan_buffer_info.h"
 #include "rend/api/vulkan/vulkan_descriptor_set_info.h"
 #include "rend/api/vulkan/vulkan_image_info.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <vulkan/vulkan.h>
 #include <vector>
@@ -15,7 +14,6 @@
 namespace rend
 {
 
-class DescriptorSet;
 class Fence;
 class GPUBuffer;
 class GPUTexture;
@@ -25,9 +23,12 @@ class Semaphore;
 class VulkanCommandBuffer;
 class VulkanInstance;
 class Window;
+enum class DeviceFeature : uint32_t;
+enum class QueueType;
 struct BufferInfo;
 struct DescriptorSetBinding;
 struct DescriptorSetLayoutInfo;
+struct DescriptorPoolInfo;
 struct FramebufferInfo;
 struct PipelineInfo;
 struct PipelineLayoutInfo;
@@ -38,7 +39,7 @@ struct VulkanInitInfo;
 class VulkanDeviceContext
 {
 public:
-    VulkanDeviceContext(VulkanInitInfo& rend_info, const Window& window);
+    VulkanDeviceContext(VulkanInitInfo& vk_init_info, const Window& window);
     ~VulkanDeviceContext(void);
     VulkanDeviceContext(const VulkanDeviceContext&)            = delete;
     VulkanDeviceContext(VulkanDeviceContext&&)                 = delete;

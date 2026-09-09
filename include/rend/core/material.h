@@ -4,7 +4,6 @@
 #include "rend/rend_api.h"
 #include "rend/core/descriptor_set_binding.h"
 #include "rend/core/gpu_resource.h"
-#include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
 #include <string>
@@ -27,7 +26,7 @@ struct MaterialInfo
 class REND_API Material : public GPUResource, public RendObject
 {
     public:
-        Material(const std::string& name, const MaterialInfo& info);
+        Material(const std::string& name, MaterialInfo info);
         ~Material(void) = default;
 
         MaterialInfo&  get_material_info(void);

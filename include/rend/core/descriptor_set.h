@@ -1,21 +1,18 @@
 #ifndef REND_CORE_DESCRIPTOR_SET_H
 #define REND_CORE_DESCRIPTOR_SET_H
 
-#include "rend/rend_api.h"
 #include "rend/core/descriptor_update_rate.h"
 #include "rend/core/descriptor_set_binding.h"
 #include "rend/core/gpu_resource.h"
-#include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
+#include <string>
 #include <vector>
 
 namespace rend
 {
 
     class DescriptorSetLayout;
-
-
 
     class DescriptorSet : public GPUResource, public RendObject
     {

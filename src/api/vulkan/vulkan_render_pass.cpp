@@ -1,8 +1,6 @@
 #include "rend/api/vulkan/vulkan_render_pass.h"
 
 #include "rend/api/vulkan/vulkan_command_buffer.h"
-#include "rend/core/draw_item.h"
-#include "rend/core/renderer.h"
 
 using namespace rend;
 
@@ -10,10 +8,6 @@ VulkanRenderPass::VulkanRenderPass(const std::string& name, const RenderPassInfo
     :
         RenderPass(name, info),
         _vk_handle(vk_handle)
-{
-}
-
-VulkanRenderPass::~VulkanRenderPass(void)
 {
 }
 

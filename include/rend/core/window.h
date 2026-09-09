@@ -6,8 +6,6 @@
 
 #include <cstdint>
 
-class GLFWwindow;
-
 namespace rend
 {
 

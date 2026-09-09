@@ -1,10 +1,12 @@
 #include "rend/core/logging/log_file.h"
 
+#include <utility>
+
 using namespace rend::core::logging;
 
-LogFile::LogFile(const std::string& filepath)
+LogFile::LogFile(std::string filepath)
     :
-        _filepath(filepath)
+        _filepath(std::move(filepath))
 {
     _stream.open(_filepath, std::ios::out | std::ios::trunc);
 }
@@ -22,6 +24,6 @@ const std::string& LogFile::get_filepath(void) const
 
 void LogFile::write(const std::string& output)
 {
-    _stream << output << std::endl;
+    _stream << output << "\n";
     _stream.flush();
 }

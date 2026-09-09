@@ -1,11 +1,10 @@
 #ifndef REND_API_VULKAN_LOGICAL_DEVICE_H
 #define REND_API_VULKAN_LOGICAL_DEVICE_H
 
-#include "rend/api/vulkan/device_features.h"
 #include "rend/api/vulkan/extension_funcs.h"
-#include "rend/api/vulkan/queue_family.h"
 
 #include <cstdint>
+#include <stddef.h>
 #include <string>
 #include <vulkan/vulkan.h>
 #include <vector>
@@ -13,17 +12,20 @@
 namespace rend
 {
 
-class CommandBuffer;
 class Fence;
 class PhysicalDevice;
+class QueueFamily;
 class Semaphore;
 class Swapchain;
+
+enum class DeviceFeature : uint32_t;
+enum class QueueType;
 
 class LogicalDevice
 {
 
 public:
-    LogicalDevice(const PhysicalDevice* physical_device, const QueueFamily* const graphics_family, const QueueFamily* const transfer_family, const std::vector<DeviceFeature>& features);
+    LogicalDevice(const PhysicalDevice& physical_device, const QueueFamily* const graphics_family, const QueueFamily* const transfer_family, const std::vector<DeviceFeature>& features);
     ~LogicalDevice(void);
     LogicalDevice(const LogicalDevice&)            = delete;
     LogicalDevice(LogicalDevice&&)                 = delete;

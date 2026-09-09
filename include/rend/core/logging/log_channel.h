@@ -11,7 +11,7 @@ namespace rend::core::logging
     class LogChannel
     {
         public: //funcs
-            LogChannel(const std::string& channel_name);
+            LogChannel(std::string channel_name);
             ~LogChannel(void) = default;
 
             const std::string& get_channel_name(void) const;

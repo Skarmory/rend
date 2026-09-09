@@ -1,11 +1,13 @@
 #include "rend/core/descriptor_set_layout.h"
 
+#include <utility>
+
 using namespace rend;
 
-DescriptorSetLayout::DescriptorSetLayout(const std::string& name, const DescriptorSetLayoutInfo& info)
+DescriptorSetLayout::DescriptorSetLayout(const std::string& name, DescriptorSetLayoutInfo info)
     :
         GPUResource(name),
-        _info(info)
+        _info(std::move(info))
 {
 }
 
@@ -21,7 +23,7 @@ DescriptorUpdateRate DescriptorSetLayout::get_update_rate(void) const
 
 const DescriptorSetLayoutBinding* DescriptorSetLayout::get_layout_binding(uint32_t binding_slot) const
 {
-    for(auto& layout_binding : _info.layout_bindings)
+    for(const auto& layout_binding : _info.layout_bindings)
     {
         if(layout_binding.binding == binding_slot)
         {

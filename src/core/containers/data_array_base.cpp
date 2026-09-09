@@ -1,7 +1,6 @@
 #include "rend/core/containers/data_array_base.h"
 
 #include <cstdlib>
-#include <cstring>
 
 using namespace rend;
 
@@ -10,13 +9,13 @@ DataArrayBase::DataArrayBase(size_t item_size, size_t capacity)
         _handles(static_cast<DataArrayHandle*>(malloc(sizeof(DataArrayHandle) * capacity))),
         _capacity(capacity)
 {
-    for(int i = 0; i < capacity; ++i)
+    for(size_t i = 0; i < capacity; ++i)
     {
         _handles[i] = invalid_handle;
     }
 }
 
-DataArrayBase::DataArrayBase(DataArrayBase&& other)
+DataArrayBase::DataArrayBase(DataArrayBase&& other) noexcept
 {
     if (this != &other)
     {
@@ -70,7 +69,7 @@ bool DataArrayBase::check_valid(DataArrayHandle handle) const
     uint64_t key = _get_gen(handle);
     uint64_t idx = _get_idx(handle);
 
-    if(is_invalid_handle(handle))
+    if (is_invalid_handle(handle))
     {
         return false;
     }
@@ -112,25 +111,25 @@ uint32_t DataArrayBase::max_used(void) const
     return _max_used;
 } 
 
-uint64_t DataArrayBase::_get_gen(DataArrayHandle handle) const
+uint64_t DataArrayBase::_get_gen(DataArrayHandle handle)
 {
     return (handle & c_generation_mask) >> c_generation_shift;
 }
 
-uint64_t DataArrayBase::_get_idx(DataArrayHandle handle) const
+uint64_t DataArrayBase::_get_idx(DataArrayHandle handle)
 {
     return handle & c_index_mask;
 }
 
 // Construct a handle by encoding info into it
-DataArrayHandle DataArrayBase::_make_handle(uint64_t generation, uint64_t idx) const
+DataArrayHandle DataArrayBase::_make_handle(uint64_t generation, uint64_t idx)
 {
    DataArrayHandle new_handle{ (generation << c_generation_shift) |  idx };
    return new_handle;
 }
 
 // Construct a handle that's invalid, but points towards a free index
-DataArrayHandle DataArrayBase::_make_invalid_handle(uint64_t generation, uint64_t idx) const
+DataArrayHandle DataArrayBase::_make_invalid_handle(uint64_t generation, uint64_t idx)
 {
     return c_invalid_mask | _make_handle(generation, idx);
 }

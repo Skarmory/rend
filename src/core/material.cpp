@@ -4,20 +4,21 @@
 #include "rend/core/renderer.h"
 
 #include <sstream>
+#include <utility>
 
 using namespace rend;
 
-Material::Material(const std::string& name, const MaterialInfo& info)
+Material::Material(const std::string& name, MaterialInfo info)
     :
         GPUResource(name),
-        _info(info)
+        _info(std::move(info))
 {
-    auto& rr = Renderer::get_instance();
+    auto& renderer = Renderer::get_instance();
 
-    std::stringstream ss;
-    ss << name << " descriptor set";
+    std::stringstream sstream;
+    sstream << name << " descriptor set";
 
-    _descriptor_set = rr.create_descriptor_set(ss.str(), *_info.descriptor_set_layout);
+    _descriptor_set = renderer.create_descriptor_set(sstream.str(), *_info.descriptor_set_layout);
 
     for(auto& descriptor : _info.descriptors)
     {

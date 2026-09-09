@@ -1,38 +1,12 @@
 #include "rend/api/vulkan/vulkan_renderer.h"
 
-#include "rend/core/command_buffer.h"
-#include "rend/core/descriptor_set.h"
-#include "rend/core/material.h"
-#include "rend/core/rend.h"
-#include "rend/core/rend_defs.h"
-#include "rend/core/sub_pass.h"
-#include "rend/core/window.h"
-
-#include "rend/core/descriptor_set_layout.h"
-#include "rend/core/draw_item.h"
-#include "rend/core/frame.h"
-#include "rend/core/framebuffer.h"
-#include "rend/core/gpu_buffer.h"
-#include "rend/core/gpu_texture.h"
-#include "rend/core/mesh.h"
-#include "rend/core/pipeline.h"
-#include "rend/core/pipeline_layout.h"
-#include "rend/core/renderer.h"
-#include "rend/core/render_pass.h"
-#include "rend/core/render_strategy.h"
-#include "rend/core/rend_object.h"
-#include "rend/core/shader.h"
-#include "rend/core/texture_info.h"
-#include "rend/core/view.h"
-
-#include "rend/core/logging/log_defs.h"
-#include "rend/core/logging/log_manager.h"
-
 #include "rend/api/vulkan/extensions.h"
 #include "rend/api/vulkan/fence.h"
 #include "rend/api/vulkan/layers.h"
 #include "rend/api/vulkan/logical_device.h"
 #include "rend/api/vulkan/swapchain.h"
+#include "rend/api/vulkan/swapchain_acquire.h"
+#include "rend/api/vulkan/swapchain_present.h"
 #include "rend/api/vulkan/device_features.h"
 #include "rend/api/vulkan/queue_family.h"
 #include "rend/api/vulkan/vulkan_command_buffer.h"
@@ -41,6 +15,7 @@
 #include "rend/api/vulkan/vulkan_buffer.h"
 #include "rend/api/vulkan/vulkan_buffer_info.h"
 #include "rend/api/vulkan/vulkan_descriptor_set.h"
+#include "rend/api/vulkan/vulkan_descriptor_set_info.h"
 #include "rend/api/vulkan/vulkan_descriptor_set_layout.h"
 #include "rend/api/vulkan/vulkan_framebuffer.h"
 #include "rend/api/vulkan/vulkan_image_info.h"
@@ -50,18 +25,55 @@
 #include "rend/api/vulkan/vulkan_shader.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 
-#include <cstring>
-#include <GLFW/glfw3.h>
-#include <iostream>
-#include <string>
+#include "rend/core/command_buffer.h"
+#include "rend/core/containers/data_array_iterator.h"
+#include "rend/core/containers/data_pool_iterator.h"
+#include "rend/core/descriptor_set_layout.h"
+#include "rend/core/descriptor_set_layout_binding.h"
+#include "rend/core/draw_item.h"
+#include "rend/core/draw_pass.h"
+#include "rend/core/frame.h"
+#include "rend/core/framebuffer.h"
+#include "rend/core/gpu_buffer.h"
+#include "rend/core/gpu_texture.h"
+#include "rend/core/logging/log_defs.h"
+#include "rend/core/logging/log_manager.h"
+#include "rend/core/material.h"
+#include "rend/core/mesh.h"
+#include "rend/core/pipeline.h"
+#include "rend/core/pipeline_layout.h"
+#include "rend/core/rend.h"
+#include "rend/core/rend_defs.h"
+#include "rend/core/renderer.h"
+#include "rend/core/render_pass.h"
+#include "rend/core/render_strategy.h"
+#include "rend/core/rend_object.h"
+#include "rend/core/shader.h"
+#include "rend/core/shader_set.h"
+#include "rend/core/sub_pass.h"
+#include "rend/core/texture_info.h"
+#include "rend/core/view.h"
+#include "rend/core/window.h"
+
+#include <array>
 #include <cstdlib>
 #include <cstdint>
+#include <cstring>
 #include <functional>
+#include <GLFW/glfw3.h>
+#include <iostream>
+#include <new>
 #include <queue>
+#include <string>
+#include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 using namespace rend;
+
+using DrawItemsByStrategy = std::unordered_map<RenderStrategy*, std::vector<DrawItem*>>;
+using DrawItemsByView = std::unordered_map<View*, DrawItemsByStrategy>;
 
 namespace
 {
@@ -70,20 +82,25 @@ namespace
     void glfw_window_resize_callback(GLFWwindow* window, int width, int height)
     {
         (void)window;
-        auto& rr = static_cast<VulkanRenderer&>(Renderer::get_instance());
-        rr.get_window()->resize(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
-        rr.resize();
+        auto& renderer = static_cast<VulkanRenderer&>(Renderer::get_instance());
+        renderer.get_window()->resize(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
+        renderer.resize();
     }
 
     void glfw_error_callback(int error, const char* description)
     {
-        if(error == 65539)
+        if (error == GLFW_INVALID_ENUM)
         {
             return;
         }
 
-        std::cerr << "GLFW error code: " << error << std::endl << description << std::endl;
+        std::cerr << "GLFW error code: " << error << "\n" << description << "\n";
     }
+}
+
+namespace rend
+{
+    class DescriptorSet;
 }
 
 void VulkanRenderer::initialise(const RendInitInfo& init_info)
@@ -109,22 +126,22 @@ void VulkanRenderer::initialise(const RendInitInfo& init_info)
 #endif
 
     _window = new Window(init_info.resolution_width, init_info.resolution_height, init_info.app_name);
-    glfwSetInputMode((GLFWwindow*)_window->get_handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-    glfwSetWindowSizeCallback((GLFWwindow*)_window->get_handle(), ::glfw_window_resize_callback);
+    glfwSetInputMode(static_cast<GLFWwindow*>(_window->get_handle()), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    glfwSetWindowSizeCallback(static_cast<GLFWwindow*>(_window->get_handle()), ::glfw_window_resize_callback);
     glfwSetErrorCallback(::glfw_error_callback);
 
     _device_context = new VulkanDeviceContext(*vk_init_info, *_window);
     _swapchain = new Swapchain(3, *_device_context);
 
-    DescriptorPoolSize pool_sizes[] =
+    std::array pool_sizes = 
     {
-        { DescriptorType::UNIFORM_BUFFER, 32 },
-        { DescriptorType::COMBINED_IMAGE_SAMPLER, 32 }
+        DescriptorPoolSize{ .type = DescriptorType::UNIFORM_BUFFER, .count = 32 },
+        DescriptorPoolSize{ .type = DescriptorType::COMBINED_IMAGE_SAMPLER, .count = 32 }
     };
 
     DescriptorPoolInfo pool_info =
     {
-        .pool_sizes = pool_sizes,
+        .pool_sizes = pool_sizes.data(),
         .pool_sizes_count = 2,
         .max_sets = 9
     };
@@ -135,6 +152,8 @@ void VulkanRenderer::initialise(const RendInitInfo& init_info)
     {
         // TODO Improve buffer creation to avoid this
         std::vector<VulkanBuffer*> buffers;
+        buffers.reserve(_staging_buffers.capacity());
+
         for(size_t i = 0; i < _staging_buffers.capacity(); ++i)
         {
             buffers.push_back(_create_staging_buffer());
@@ -163,13 +182,13 @@ void VulkanRenderer::initialise(const RendInitInfo& init_info)
         name = name_prefix + " draw command buffer";
         _frame_datas[idx].draw_cmd = new VulkanCommandBuffer(name, _device_context->create_command_buffer(_command_pool));
 #if DEBUG
-        _device_context->set_debug_name(name, VK_OBJECT_TYPE_COMMAND_BUFFER, (uint64_t)static_cast<VulkanCommandBuffer*>(_frame_datas[idx].draw_cmd)->vk_handle());
+        _device_context->set_debug_name(name, VK_OBJECT_TYPE_COMMAND_BUFFER, reinterpret_cast<uint64_t>(static_cast<VulkanCommandBuffer*>(_frame_datas[idx].draw_cmd)->vk_handle()));
 #endif
 
         name = name_prefix + " load command buffer";
         _frame_datas[idx].load_cmd = new VulkanCommandBuffer(name, _device_context->create_command_buffer(_command_pool));
 #if DEBUG
-        _device_context->set_debug_name(name, VK_OBJECT_TYPE_COMMAND_BUFFER, (uint64_t)static_cast<VulkanCommandBuffer*>(_frame_datas[idx].load_cmd)->vk_handle());
+        _device_context->set_debug_name(name, VK_OBJECT_TYPE_COMMAND_BUFFER, reinterpret_cast<uint64_t>(static_cast<VulkanCommandBuffer*>(_frame_datas[idx].load_cmd)->vk_handle()));
 #endif
 
         name = name_prefix + " acquire semaphore";
@@ -356,12 +375,12 @@ void VulkanRenderer::get_size_by_ratio(SizeRatio size_ratio, uint32_t& width, ui
 
 void VulkanRenderer::load_texture(GPUTexture& texture)
 {
-    _pre_render_queue.push(
+    _pre_render_queue.emplace(
         [this, &texture]()
         {
-            FrameData& fr = _frame_datas[_current_frame];
-            VulkanCommandBuffer* cmd = static_cast<VulkanCommandBuffer*>(fr.load_cmd);
-            void* mapped = NULL;
+            FrameData& frame_res = _frame_datas[_current_frame];
+            auto* cmd = static_cast<VulkanCommandBuffer*>(frame_res.load_cmd);
+            void* mapped = nullptr;
 
             transition(texture, PipelineStage::PIPELINE_STAGE_TOP_OF_PIPE, PipelineStage::PIPELINE_STAGE_TRANSFER, ImageLayout::TRANSFER_DST);
 
@@ -392,13 +411,13 @@ void VulkanRenderer::load_texture(GPUTexture& texture)
             cmd->copy(*staging_buffer, texture, info);
             transition(texture, PipelineStage::PIPELINE_STAGE_TRANSFER, PipelineStage::PIPELINE_STAGE_FRAGMENT_SHADER, ImageLayout::SHADER_READ_ONLY);
 
-            fr.staging_buffers_used.push_back(staging_buffer);
+            frame_res.staging_buffers_used.push_back(staging_buffer);
         });
 }
 
 void VulkanRenderer::load_buffer(GPUBuffer& buffer)
 {
-    _pre_render_queue.push(
+    _pre_render_queue.emplace(
         [this, &buffer]()
         {
             // TODO: This should be based on the memory properties, not the resource
@@ -411,10 +430,10 @@ void VulkanRenderer::load_buffer(GPUBuffer& buffer)
 
             if(is_device_local)
             {
-                FrameData& fr = _frame_datas[_current_frame];
+                FrameData& frame_res = _frame_datas[_current_frame];
                 auto staging_buffer_h = _staging_buffers.acquire();
                 GPUBuffer* staging_buffer = _staging_buffers.get(staging_buffer_h);
-                CommandBuffer* cmd = fr.load_cmd;
+                CommandBuffer* cmd = frame_res.load_cmd;
 
                 void* mapped = _device_context->map_buffer_memory(*staging_buffer, staging_buffer->bytes());
                 memcpy(mapped, buffer.data(), buffer.bytes());
@@ -422,14 +441,14 @@ void VulkanRenderer::load_buffer(GPUBuffer& buffer)
 
                 BufferBufferCopyInfo info =
                 {
-                    .size_bytes = (uint32_t)buffer.bytes(),
+                    .size_bytes = static_cast<uint32_t>(buffer.bytes()),
                     .src_offset = 0,
                     .dst_offset = 0
                 };
 
                 cmd->copy(*staging_buffer, buffer, info);
 
-                fr.staging_buffers_used.push_back(staging_buffer);
+                frame_res.staging_buffers_used.push_back(staging_buffer);
             }
             else
             {
@@ -442,15 +461,15 @@ void VulkanRenderer::load_buffer(GPUBuffer& buffer)
 
 void VulkanRenderer::transition(GPUTexture& texture, PipelineStages src, PipelineStages dst, ImageLayout final_layout)
 {
-    FrameData& fr = _frame_datas[_current_frame];
-    VulkanCommandBuffer* vk_cmd = static_cast<VulkanCommandBuffer*>(fr.load_cmd);
+    FrameData& frame_res = _frame_datas[_current_frame];
+    auto* vk_cmd = static_cast<VulkanCommandBuffer*>(frame_res.load_cmd);
     vk_cmd->transition_image(texture, src, dst, final_layout);
 }
 
 void VulkanRenderer::write_descriptor_bindings(const DescriptorSet& descriptor_set)
 {
-    auto& vk_set = static_cast<const VulkanDescriptorSet&>(descriptor_set);
-    auto& vk_set_info = vk_set.vk_set_info();
+    const auto& vk_set = static_cast<const VulkanDescriptorSet&>(descriptor_set);
+    const auto& vk_set_info = vk_set.vk_set_info();
     _device_context->write_descriptor_bindings(vk_set_info.set, vk_set.get_bindings());
 }
 
@@ -554,22 +573,78 @@ void VulkanRenderer::_process_pre_render_tasks(void)
     }
 }
 
-std::unordered_map<View*, std::unordered_map<RenderStrategy*, std::vector<DrawItem*>>> VulkanRenderer::_sort_draw_items(void)
+DrawItemsByView VulkanRenderer::_group_draw_items(void)
 {
-    std::unordered_map<View*, 
-        std::unordered_map<
-            RenderStrategy*, std::vector<DrawItem*>>> sorted_items;
+    DrawItemsByView grouped;
 
-    for(size_t i = 0; i < _draw_items.size(); ++i)
+    for (auto& draw_item : _draw_items)
     {
-        DrawItem& draw_item = _draw_items[i];
-        Material* m = draw_item.material;
-        View* v = draw_item.view;
+        auto* strategy = draw_item.material->get_material_info().render_strategy;
+        grouped[draw_item.view][strategy].push_back(&draw_item);
 
-        sorted_items[v][m->get_material_info().render_strategy].push_back(&_draw_items[i]);
+        //Material* mat = draw_item.material;
+        //View* view = draw_item.view;
+
+        //sorted_items[view][mat->get_material_info().render_strategy].push_back(&_draw_item);
     }
 
-    return sorted_items;
+    return grouped;
+}
+
+void VulkanRenderer::_process_draw_pass(FrameData& frame_res, DrawPass& draw_pass, View& view, PerPassData& ppd, std::span<DrawItem* const> draw_items)
+{
+    CommandBuffer* cmd = frame_res.draw_cmd;
+
+    draw_pass.begin(*cmd, ppd);
+
+    for (auto& subpass : draw_pass.get_subpasses())
+    {
+        const auto& shader_set = subpass.get_pipeline().get_shader_set();
+        const auto& pipeline_layout = shader_set.get_pipeline_layout();
+
+        auto& view_descriptor_set = view.get_descriptor_set();
+        if (&view_descriptor_set != frame_res.current_view_set)
+        {
+            // Bind the per-frame data
+            frame_res.current_view_set = &view_descriptor_set;
+            cmd->bind_descriptor_sets(PipelineBindPoint::GRAPHICS, pipeline_layout, { &view_descriptor_set });
+        }
+
+        // Draw all items
+        for (auto* draw_item : draw_items)
+        {
+            Material* mat = draw_item->material;
+            auto& material_set = mat->get_descriptor_set();
+            if (&material_set != frame_res.current_material_set)
+            {
+                // New material, bind descriptor set
+                frame_res.current_material_set = &material_set;
+                cmd->bind_descriptor_sets(PipelineBindPoint::GRAPHICS, pipeline_layout, { &material_set });
+            }
+
+            cmd->push_constant(pipeline_layout, draw_item->per_draw_data.stages, 0, draw_item->per_draw_data.bytes, draw_item->per_draw_data.data);
+
+            Mesh* mesh = draw_item->mesh;
+            GPUBuffer* vertex_buffer = mesh->get_vertex_buffer();
+            GPUBuffer* index_buffer = mesh->get_index_buffer();
+
+            cmd->bind_vertex_buffer(*vertex_buffer);
+
+            if (index_buffer != nullptr)
+            {
+                cmd->bind_index_buffer(*index_buffer);
+                cmd->draw_indexed(index_buffer->elements_count(), 1, 0, 0, 0);
+            }
+            else
+            {
+                cmd->draw(vertex_buffer->elements_count(), 1, 0, 0);
+            }
+        }
+
+        draw_pass.next_subpass(*cmd);
+    }
+
+    draw_pass.end(*cmd);
 }
 
 // TODO: All this is prototype code and needs to be refactored once we get to making a scene graph
@@ -578,79 +653,41 @@ void VulkanRenderer::_process_draw_items(void)
     FrameData& frame_res = _frame_datas[_current_frame];
     CommandBuffer* cmd = frame_res.draw_cmd;
 
-    ViewportInfo vp = { 0, 0, (float)_swapchain->get_extent().width, (float)_swapchain->get_extent().height, 0.0f, 1.0f };
-    ViewportInfo sc = vp;
-    RenderArea ra = { static_cast<uint32_t>(vp.width), static_cast<uint32_t>(vp.height) };
-
-    cmd->set_viewport({vp});
-    cmd->set_scissor({sc});
-
-    auto sorted_items = _sort_draw_items();
-
-    DescriptorSet* current_view_set{ nullptr };
-    DescriptorSet* current_material_set{ nullptr };
-
-    for(auto& view_it : sorted_items)
+    const ViewportInfo vp_info =
     {
-        auto* view = view_it.first;
+        .x = 0,
+        .y = 0,
+        .width = static_cast<float>(_swapchain->get_extent().width),
+        .height = static_cast<float>(_swapchain->get_extent().height),
+        .min_depth = 0.0f,
+        .max_depth = 1.0f
+    };
 
-        for(auto& render_strategy_it : view_it.second)
+    //ViewportInfo sc_info = vp_info;
+
+    RenderArea render_area =
+    {
+       .w = static_cast<uint32_t>(vp_info.width),
+       .h = static_cast<uint32_t>(vp_info.height)
+    };
+
+    cmd->set_viewport({ vp_info });
+    cmd->set_scissor({ vp_info });
+
+    const auto grouped_items = _group_draw_items();
+
+    for (const auto& [view, strategies] : grouped_items)
+    {
+        frame_res.current_view_set = nullptr;
+        frame_res.current_material_set = nullptr;
+
+        for (const auto& [strategy, items] : strategies)
         {
-            auto* render_strategy = render_strategy_it.first;
-
-            for(auto& draw_pass : render_strategy->get_draw_passes())
+            for(auto& draw_pass : strategy->get_draw_passes())
             {
-                auto* fb = frame_res.find_framebuffer(draw_pass.get_named_framebuffer());
-                PerPassData ppd = _create_per_pass_data(*fb, draw_pass.get_colour_clear(), draw_pass.get_depth_stencil_clear(), ra);
-
-                draw_pass.begin(*cmd, ppd);
-
-                for(auto& sp : draw_pass.get_subpasses())
-                {
-                    auto& ss = sp.get_pipeline().get_shader_set();
-                    auto& pl = ss.get_pipeline_layout();
-
-                    if(auto* view_descriptor_set = &view->get_descriptor_set(); view_descriptor_set != current_view_set)
-                    {
-                        // Bind the per-frame data
-                        current_view_set = view_descriptor_set;
-                        cmd->bind_descriptor_sets(PipelineBindPoint::GRAPHICS, pl, { current_view_set });
-                    }
-
-                    // Draw all items
-                    for(auto di_p : render_strategy_it.second)
-                    {
-                        Material* mat = di_p->material;
-                        if(&mat->get_descriptor_set() != current_material_set)
-                        {
-                            // New material, bind descriptor set
-                            current_material_set = &mat->get_descriptor_set();
-                            cmd->bind_descriptor_sets(PipelineBindPoint::GRAPHICS, pl, { current_material_set });
-                        }
-
-                        cmd->push_constant(pl, di_p->per_draw_data.stages, 0, di_p->per_draw_data.bytes, di_p->per_draw_data.data);
-
-                        Mesh* mesh = di_p->mesh;
-                        GPUBuffer* vertex_buffer = mesh->get_vertex_buffer();
-                        GPUBuffer* index_buffer = mesh->get_index_buffer();
-
-                        cmd->bind_vertex_buffer(*vertex_buffer);
-
-                        if(index_buffer)
-                        {
-                            cmd->bind_index_buffer(*index_buffer);
-                            cmd->draw_indexed(index_buffer->elements_count(), 1, 0, 0, 0);
-                        }
-                        else
-                        {
-                            cmd->draw(vertex_buffer->elements_count(), 1, 0, 0);
-                        }
-                    }
-
-                    draw_pass.next_subpass(*cmd);
-                }
-
-                draw_pass.end(*cmd);
+                auto* framebuffer = frame_res.find_framebuffer(draw_pass.get_named_framebuffer());
+                PerPassData ppd = _create_per_pass_data(*framebuffer, draw_pass.get_colour_clear(), draw_pass.get_depth_stencil_clear(), render_area);
+                _process_draw_pass(frame_res, draw_pass, *view, ppd, items);
             }
         }
     }
@@ -676,7 +713,7 @@ GPUBuffer* VulkanRenderer::create_buffer(const std::string& name, const BufferIn
     static_cast<RendObject*>(rend_buffer)->_rend_handle = rend_handle;
 
 #ifdef DEBUG
-    _device_context->set_debug_name("Buffer: " + name, VK_OBJECT_TYPE_BUFFER, (uint64_t)vk_buffer_info.buffer);
+    _device_context->set_debug_name("Buffer: " + name, VK_OBJECT_TYPE_BUFFER, reinterpret_cast<uint64_t>(vk_buffer_info.buffer));
 #endif
 
     return rend_buffer;
@@ -684,14 +721,14 @@ GPUBuffer* VulkanRenderer::create_buffer(const std::string& name, const BufferIn
 
 DescriptorSet* VulkanRenderer::create_descriptor_set(const std::string& name, const DescriptorSetLayout& layout)
 {
-    auto vk_layout = static_cast<const VulkanDescriptorSetLayout&>(layout).vk_handle();
+    VkDescriptorSetLayout vk_layout = static_cast<const VulkanDescriptorSetLayout&>(layout).vk_handle();
     auto set_info = _device_context->create_descriptor_set(_descriptor_pool, vk_layout);
     auto rend_handle = _descriptor_sets.allocate(name, layout, set_info);
     auto* rend_set = _descriptor_sets.get(rend_handle);
     rend_set->_rend_handle = rend_handle;
 
 #ifdef DEBUG
-    _device_context->set_debug_name(rend_set->name(), VK_OBJECT_TYPE_DESCRIPTOR_SET, (uint64_t)set_info.set);
+    _device_context->set_debug_name(rend_set->name(), VK_OBJECT_TYPE_DESCRIPTOR_SET, reinterpret_cast<uint64_t>(set_info.set));
 #endif
 
     return rend_set;
@@ -699,13 +736,13 @@ DescriptorSet* VulkanRenderer::create_descriptor_set(const std::string& name, co
 
 DescriptorSetLayout* VulkanRenderer::create_descriptor_set_layout(const std::string& name, const DescriptorSetLayoutInfo& info)
 {
-    auto vk_layout = _device_context->create_descriptor_set_layout(info);
+    VkDescriptorSetLayout vk_layout = _device_context->create_descriptor_set_layout(info);
     auto rend_handle = _descriptor_set_layouts.allocate(name, vk_layout, info);
     auto* rend_layout = _descriptor_set_layouts.get(rend_handle);
     rend_layout->_rend_handle = rend_handle;
 
 #ifdef DEBUG
-    _device_context->set_debug_name("Descriptor Set Layout: " + name, VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT, (uint64_t)vk_layout);
+    _device_context->set_debug_name("Descriptor Set Layout: " + name, VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT, reinterpret_cast<uint64_t>(vk_layout));
 #endif
 
     return rend_layout;
@@ -727,7 +764,8 @@ void VulkanRenderer::create_framebuffer(const std::string& name, const Framebuff
     //    copy_info.depth_target = &depth_target->get_info();
     //}
 
-    for(size_t fidx = 0; fidx < _frame_datas.size(); ++fidx)
+    //for(size_t fidx = 0; fidx < _frame_datas.size(); ++fidx)
+    for (auto& frame_data : _frame_datas)
     {
         copy_info.render_targets.clear();
 
@@ -736,27 +774,27 @@ void VulkanRenderer::create_framebuffer(const std::string& name, const Framebuff
             auto& rt_name = copy_info.named_render_targets[rtidx];
             const bool is_swapchain_attachment = rt_name == C_BACKBUFFER_NAME;
 
-            auto& rt_texture_info = is_swapchain_attachment
+            const auto& rt_texture_info = is_swapchain_attachment
                 ? _swapchain->get_backbuffer_texture_info() // Doesn't matter which we get -- we just need the image info
-                : _frame_datas[fidx].find_render_target(copy_info.named_render_targets[rtidx])->get_info();
+                : frame_data.find_render_target(copy_info.named_render_targets[rtidx])->get_info();
 
             copy_info.render_targets.push_back(rt_texture_info);
         }
 
         auto* framebuffer = _create_framebuffer(name, copy_info);
-        _frame_datas[fidx].framebuffers.push_back(framebuffer);
+        frame_data.framebuffers.push_back(framebuffer);
     }
 }
 
 Pipeline* VulkanRenderer::create_pipeline(const std::string& name, const PipelineInfo& info)
 {
-    auto vk_pipeline = _device_context->create_pipeline(info);
+    VkPipeline vk_pipeline = _device_context->create_pipeline(info);
     auto rend_handle = _pipelines.allocate(name, info, vk_pipeline);
     auto* rend_pipeline = _pipelines.get(rend_handle);
     rend_pipeline->_rend_handle = rend_handle;
 
 #ifdef DEBUG
-    _device_context->set_debug_name("Pipeline: " + name, VK_OBJECT_TYPE_PIPELINE, (uint64_t)vk_pipeline);
+    _device_context->set_debug_name("Pipeline: " + name, VK_OBJECT_TYPE_PIPELINE, reinterpret_cast<uint64_t>(vk_pipeline));
 #endif
 
     return rend_pipeline;
@@ -764,13 +802,13 @@ Pipeline* VulkanRenderer::create_pipeline(const std::string& name, const Pipelin
 
 PipelineLayout* VulkanRenderer::create_pipeline_layout(const std::string& name, const PipelineLayoutInfo& info)
 {
-    auto vk_pipeline_layout = _device_context->create_pipeline_layout(info);
+    VkPipelineLayout vk_pipeline_layout = _device_context->create_pipeline_layout(info);
     auto rend_handle = _pipeline_layouts.allocate(name, vk_pipeline_layout);
     auto* rend_pipeline_layout = _pipeline_layouts.get(rend_handle);
     rend_pipeline_layout->_rend_handle = rend_handle;
 
 #ifdef DEBUG
-    _device_context->set_debug_name("Pipeline Layout: " + name, VK_OBJECT_TYPE_PIPELINE_LAYOUT, (uint64_t)vk_pipeline_layout);
+    _device_context->set_debug_name("Pipeline Layout: " + name, VK_OBJECT_TYPE_PIPELINE_LAYOUT, reinterpret_cast<uint64_t>(vk_pipeline_layout));
 #endif
 
     return rend_pipeline_layout;
@@ -791,7 +829,7 @@ RenderPass* VulkanRenderer::create_render_pass(const std::string& name, const Re
     }
 
     // Create render pass
-    auto vk_render_pass = _device_context->create_render_pass(copy_info);
+    VkRenderPass vk_render_pass = _device_context->create_render_pass(copy_info);
     auto rend_handle = _render_passes.allocate(name, copy_info, vk_render_pass);
     auto* rend_render_pass = _render_passes.get(rend_handle);
     rend_render_pass->_rend_handle = rend_handle;
@@ -812,7 +850,7 @@ RenderPass* VulkanRenderer::create_render_pass(const std::string& name, const Re
     //}
 
 #ifdef DEBUG
-    _device_context->set_debug_name("Render Pass: " + name, VK_OBJECT_TYPE_RENDER_PASS, (uint64_t)vk_render_pass);
+    _device_context->set_debug_name("Render Pass: " + name, VK_OBJECT_TYPE_RENDER_PASS, reinterpret_cast<uint64_t>(vk_render_pass));
 #endif
 
     return rend_render_pass;
@@ -826,23 +864,22 @@ void VulkanRenderer::create_render_target(const std::string& name, const Texture
         return;
     }
 
-    for(size_t i = 0; i < _frame_datas.size(); ++i)
+    for (auto& frame_data : _frame_datas)
     {
-        auto& frame = _frame_datas[i];
         auto* render_target = create_texture(name, info);
-        frame.render_targets.push_back(render_target);
+        frame_data.render_targets.push_back(render_target);
     }
 }
 
 Shader* VulkanRenderer::create_shader(const std::string& name, const void* code, uint32_t size_bytes, ShaderStage type)
 {
-    auto vk_shader = _device_context->create_shader(code, size_bytes);
+    VkShaderModule vk_shader = _device_context->create_shader(code, size_bytes);
     auto rend_handle = _shaders.allocate(name, size_bytes, type, vk_shader);
     auto* rend_shader = _shaders.get(rend_handle);
     rend_shader->_rend_handle = rend_handle;
 
 #ifdef DEBUG
-    _device_context->set_debug_name("Shader: " + name, VK_OBJECT_TYPE_SHADER_MODULE, (uint64_t)vk_shader);
+    _device_context->set_debug_name("Shader: " + name, VK_OBJECT_TYPE_SHADER_MODULE, reinterpret_cast<uint64_t>(vk_shader));
 #endif
 
     return rend_shader;
@@ -872,7 +909,7 @@ GPUTexture* VulkanRenderer::create_texture(const std::string& name, const Textur
     rend_texture->_rend_handle = rend_handle;
 
 #ifdef DEBUG
-    _device_context->set_debug_name("Texture: " + name, VK_OBJECT_TYPE_IMAGE, (uint64_t)vk_image_info.image);
+    _device_context->set_debug_name("Texture: " + name, VK_OBJECT_TYPE_IMAGE, reinterpret_cast<uint64_t>(vk_image_info.image));
 #endif
 
     return rend_texture;
@@ -880,25 +917,25 @@ GPUTexture* VulkanRenderer::create_texture(const std::string& name, const Textur
 
 Framebuffer* VulkanRenderer::_create_framebuffer(const std::string& name, const FramebufferInfo& info)
 {
-    auto vk_framebuffer = _device_context->create_framebuffer(info);
+    VkFramebuffer vk_framebuffer = _device_context->create_framebuffer(info);
     auto rend_handle = _framebuffers.allocate(name, info, vk_framebuffer);
     auto* rend_framebuffer = _framebuffers.get(rend_handle);
     rend_framebuffer->_rend_handle = rend_handle;
 
 #ifdef DEBUG
-    _device_context->set_debug_name("framebuffer: " + name, VK_OBJECT_TYPE_FRAMEBUFFER, (uint64_t)vk_framebuffer);
+    _device_context->set_debug_name("framebuffer: " + name, VK_OBJECT_TYPE_FRAMEBUFFER, reinterpret_cast<uint64_t>(vk_framebuffer));
 #endif
 
     return rend_framebuffer;
 }
 
-PerPassData VulkanRenderer::_create_per_pass_data(const Framebuffer& fb, const ColourClear& colour_clear, const DepthStencilClear& depth_clear, const RenderArea& render_area)
+PerPassData VulkanRenderer::_create_per_pass_data(const Framebuffer& framebuffer, const ColourClear& colour_clear, const DepthStencilClear& depth_clear, const RenderArea& render_area)
 {
     auto& frame_data = _frame_datas[_current_frame];
 
     PerPassData ppd =
     {
-        .framebuffer = &fb,
+        .framebuffer = &framebuffer,
         .attachments = {},
         .attachments_count = 0,
         .colour_clear = colour_clear,
@@ -908,13 +945,13 @@ PerPassData VulkanRenderer::_create_per_pass_data(const Framebuffer& fb, const C
 
     //auto& colour_attachments = fb.get_colour_attachment_names();
     //auto& depth_attachment = fb.get_depth_stencil_attachment_name();
-    auto& attachment_names = fb.get_attachment_names();
+    const auto& attachment_names = framebuffer.get_attachment_names();
 
     for(; ppd.attachments_count < attachment_names.size(); ++ppd.attachments_count)
     {
-        auto& attachment_name = attachment_names[ppd.attachments_count];
+        const auto& attachment_name = attachment_names[ppd.attachments_count];
 
-        auto* attachment = attachment_name == Renderer::C_BACKBUFFER_NAME
+        const auto* attachment = attachment_name == Renderer::C_BACKBUFFER_NAME
             ? &_swapchain->get_backbuffer(frame_data.acquire.image_idx)
             : _frame_datas[_current_frame].find_render_target(attachment_name);
 
@@ -932,8 +969,8 @@ PerPassData VulkanRenderer::_create_per_pass_data(const Framebuffer& fb, const C
 VulkanBuffer* VulkanRenderer::_create_staging_buffer(void)
 {
     static int _staging_buffers_creation_count = 0;
-    const size_t STAGING_BUFFER_BYTES = 32 * 1080 * 1080;
-    static const BufferInfo STAGING_BUFFER_INFO{ 1, STAGING_BUFFER_BYTES, BufferUsage::TRANSFER_SRC };
+    const size_t STAGING_BUFFER_BYTES = 32ul * 1080ul * 1080ul;
+    static const BufferInfo STAGING_BUFFER_INFO{ .element_count = 1, .element_size = STAGING_BUFFER_BYTES, .usage = BufferUsage::TRANSFER_SRC };
 
     VulkanBufferInfo vk_info = _device_context->create_buffer(STAGING_BUFFER_INFO, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
 
@@ -947,7 +984,7 @@ VulkanBuffer* VulkanRenderer::_create_staging_buffer(void)
 
 void VulkanRenderer::_destroy_staging_buffer(VulkanBuffer* buffer)
 {
-    auto& vk_buffer_info = buffer->vk_buffer_info();
+    const auto& vk_buffer_info = buffer->vk_buffer_info();
     _device_context->destroy_buffer(vk_buffer_info);
 
     auto handle = buffer->_rend_handle;
@@ -957,7 +994,7 @@ void VulkanRenderer::_destroy_staging_buffer(VulkanBuffer* buffer)
 void VulkanRenderer::destroy_buffer(GPUBuffer* buffer)
 {
     auto* vulkan_buffer = static_cast<VulkanBuffer*>(buffer);
-    auto& buffer_info = vulkan_buffer->vk_buffer_info();
+    const auto& buffer_info = vulkan_buffer->vk_buffer_info();
     auto rend_handle = vulkan_buffer->rend_handle();
     _device_context->destroy_buffer(buffer_info);
     _buffers.deallocate(rend_handle);
@@ -1070,19 +1107,19 @@ void VulkanRenderer::_resize(void)
         render_targets.reserve(frame.render_targets.size());
         framebuffers.reserve(frame.framebuffers.size());
 
-        for(size_t rtidx = 0; rtidx < frame.render_targets.size(); ++rtidx)
+        for (auto& render_target : frame.render_targets)
         {
-            std::string name = frame.render_targets[rtidx]->name();
-            TextureInfo texture_info = frame.render_targets[rtidx]->get_info();
-            destroy_texture(frame.render_targets[rtidx]);
+            std::string name = render_target->name();
+            TextureInfo texture_info = render_target->get_info();
+            destroy_texture(render_target);
             render_targets.push_back(create_texture(name, texture_info));
         }
 
-        for(size_t fbidx = 0; fbidx < frame.framebuffers.size(); ++fbidx)
+        for (auto& framebuffer : frame.framebuffers)
         {
-            std::string name = frame.framebuffers[fbidx]->name();
-            FramebufferInfo fb_info = frame.framebuffers[fbidx]->get_info();
-            destroy_framebuffer(frame.framebuffers[fbidx]);
+            std::string name = framebuffer->name();
+            FramebufferInfo fb_info = framebuffer->get_info();
+            destroy_framebuffer(framebuffer);
             get_size_by_ratio(fb_info.size_ratio, fb_info.width, fb_info.height);
             framebuffers.push_back(_create_framebuffer(name, fb_info));
         }

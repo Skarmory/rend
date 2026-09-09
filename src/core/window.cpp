@@ -2,7 +2,6 @@
 
 #include <GLFW/glfw3.h>
 
-#include <cstdio>
 #include <stdexcept>
 #include <string>
 
@@ -12,19 +11,21 @@ Window::Window(uint32_t width, uint32_t height, const char* title)
 {
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 
-    if (_glfw_window = glfwCreateWindow(width, height, title, nullptr, nullptr); !_glfw_window)
+    _glfw_window = glfwCreateWindow(static_cast<int>(width), static_cast<int>(height), title, nullptr, nullptr);
+    if (_glfw_window == nullptr)
     {
         std::string error_string = "Failed to create GLFW window";
         throw std::runtime_error(error_string);
     }
 
-    resize(width, height);
+    _width = width;
+    _height = height;
     set_title(_title);
 }
 
 Window::~Window(void)
 {
-    glfwDestroyWindow((GLFWwindow*)_glfw_window);
+    glfwDestroyWindow(static_cast<GLFWwindow*>(_glfw_window));
 }
 
 void* Window::get_handle(void) const
@@ -34,7 +35,7 @@ void* Window::get_handle(void) const
 
 bool Window::should_close(void) const
 {
-    return glfwWindowShouldClose((GLFWwindow*)_glfw_window);
+    return glfwWindowShouldClose(static_cast<GLFWwindow*>(_glfw_window)) != 0;
 }
 
 void Window::resize(uint32_t width, uint32_t height)

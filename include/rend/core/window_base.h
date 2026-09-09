@@ -4,7 +4,6 @@
 #include "rend/rend_api.h"
 
 #include <cstdint>
-#include <cstdio>
 
 namespace rend
 {

@@ -2,37 +2,39 @@
 
 #include "rend/core/descriptor_set_binding.h"
 #include "rend/core/descriptor_set_layout.h"
+#include "rend/core/descriptor_set_layout_binding.h"
 #include "rend/core/descriptor_update_rate.h"
 #include "rend/core/framebuffer.h"
 #include "rend/core/gpu_buffer.h"
-#include "rend/core/gpu_texture.h"
+#include "rend/core/pipeline.h"
 #include "rend/core/pipeline_layout.h"
 #include "rend/core/rend.h"
+#include "rend/core/rend_defs.h"
 #include "rend/core/rend_constants.h"
 #include "rend/core/render_pass.h"
 #include "rend/core/shader_set.h"
-#include "rend/core/window.h"
+#include "rend/core/texture_info.h"
 
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_manager.h"
 
-#include "rend/api/vulkan/fence.h"
 #include "rend/api/vulkan/logical_device.h"
 #include "rend/api/vulkan/physical_device.h"
+#include "rend/api/vulkan/queue_family.h"
 #include "rend/api/vulkan/vulkan_buffer.h"
 #include "rend/api/vulkan/vulkan_command_buffer.h"
 #include "rend/api/vulkan/vulkan_descriptor_set_layout.h"
 #include "rend/api/vulkan/vulkan_helper_funcs.h"
 #include "rend/api/vulkan/vulkan_instance.h"
-#include "rend/api/vulkan/vulkan_pipeline.h"
 #include "rend/api/vulkan/vulkan_pipeline_layout.h"
 #include "rend/api/vulkan/vulkan_render_pass.h"
-#include "rend/api/vulkan/vulkan_semaphore.h"
 #include "rend/api/vulkan/vulkan_shader.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 
 #include <array>
 #include <cassert>
+#include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -40,8 +42,19 @@ using namespace rend;
 
 namespace
 {
-    const std::string C_VALIDATION_LOG_FILE_NAME{ "validation.log" };
-    const std::string C_VALIDATION_LOG_CHANNEL_NAME{ "validation_channel" };
+    void check_and_set_dynamic_state(DynamicStates have, DynamicState check, std::array<VkDynamicState, constants::max_dynamic_states>& store, int& next_idx)
+    {
+        if ((have & check) != DynamicState::NONE)
+        {
+            store[next_idx++] = vulkan_helpers::convert_dynamic_state(check);
+        }
+    }
+}
+
+namespace rend
+{
+    class Shader;
+    enum class DeviceFeature : uint32_t;
 }
 
 VulkanDeviceContext::VulkanDeviceContext(VulkanInitInfo& vk_init_info, const Window& window)
@@ -50,9 +63,9 @@ VulkanDeviceContext::VulkanDeviceContext(VulkanInitInfo& vk_init_info, const Win
     _vulkan_instance = new VulkanInstance(vk_init_info.extensions, vk_init_info.layers);
 
     auto& logger = core::logging::LogManager::get_instance();
-    logger.add_log_channel(C_VALIDATION_LOG_CHANNEL_NAME);
-    logger.bind_file_to_channel(core::logging::C_RENDERER_LOG_FILE_NAME, C_VALIDATION_LOG_CHANNEL_NAME);
-    logger.bind_file_to_channel(C_VALIDATION_LOG_FILE_NAME, C_VALIDATION_LOG_CHANNEL_NAME);
+    logger.add_log_channel("validation_channel");
+    logger.bind_file_to_channel(core::logging::C_RENDERER_LOG_FILE_NAME, "validation_channel");
+    logger.bind_file_to_channel("validation.log", "validation_channel");
 
     VkDebugUtilsMessengerCreateInfoEXT validation_messenger_create_info =
     {
@@ -80,26 +93,25 @@ VulkanDeviceContext::VulkanDeviceContext(VulkanInitInfo& vk_init_info, const Win
     }
 
     // Choose GPU
-    if((_chosen_gpu = _find_physical_device(vk_init_info.features)) == nullptr)
+    _chosen_gpu = _find_physical_device(vk_init_info.features);
+    if(_chosen_gpu == nullptr)
     {
-        std::string error_string = "GPU with desired features not found";
-        throw std::runtime_error(error_string);
+        throw std::runtime_error("GPU with desired features not found");
     }
 
     // Create logical device
-    if((_logical_device = _chosen_gpu->create_logical_device(vk_init_info.queues, vk_init_info.features)) == nullptr)
+    _logical_device = _chosen_gpu->create_logical_device(vk_init_info.queues, vk_init_info.features);
+    if(_logical_device == nullptr)
     {
-        std::string error_string = "Failed to create logical device";
-        throw std::runtime_error(error_string);
+        throw std::runtime_error("Failed to create device");
     }
-
 }
 
 VulkanDeviceContext::~VulkanDeviceContext(void)
 {
     delete _logical_device;
 
-    for(auto physical_device : _physical_devices)
+    for(auto* physical_device : _physical_devices)
     {
         delete physical_device;
     }
@@ -159,7 +171,7 @@ VulkanBufferInfo VulkanDeviceContext::create_buffer(const BufferInfo& info, VkMe
 VulkanImageInfo VulkanDeviceContext::create_texture(const TextureInfo& info)
 {
     // Create VkImage
-    VkExtent3D vk_extent = VkExtent3D{ info.width, info.height, info.depth };
+    auto vk_extent = VkExtent3D{ .width = info.width, .height = info.height, .depth = info.depth };
     VkImageType vk_type = vulkan_helpers::find_image_type(vk_extent);
     VkFormat vk_format = vulkan_helpers::convert_format(info.format);
     VkImageUsageFlags vk_usage = vulkan_helpers::convert_image_usage_flags(info.usage);
@@ -188,7 +200,7 @@ VulkanImageInfo VulkanDeviceContext::create_texture(const TextureInfo& info)
     alloc_info.allocationSize = mem_reqs.size;
     alloc_info.memoryTypeIndex = _logical_device->find_memory_type(mem_reqs.memoryTypeBits, mem_props);
 
-    auto memory = _logical_device->allocate_memory(alloc_info);
+    auto* memory = _logical_device->allocate_memory(alloc_info);
     if (memory == VK_NULL_HANDLE)
     {
         _logical_device->destroy_image(image);
@@ -225,15 +237,15 @@ VkFramebuffer VulkanDeviceContext::create_framebuffer(const FramebufferInfo& inf
     //VkImageView vk_image_views[rend::constants::max_framebuffer_attachments];
     size_t attachment_count = info.render_targets.size();
 
-    VkFramebufferAttachmentImageInfo vk_attachment_image_info[rend::constants::max_framebuffer_attachments]{};
-    VkFormat formats[rend::constants::max_framebuffer_attachments]{};
+    std::array<VkFramebufferAttachmentImageInfo, rend::constants::max_framebuffer_attachments> vk_attachment_image_info{};
+    std::array<VkFormat, rend::constants::max_framebuffer_attachments> formats{};
 
     for(size_t idx = 0; idx < attachment_count; ++idx)
     {
         //auto* vk_rt = static_cast<VulkanTexture*>(info.render_targets[idx]);
         //vk_image_views[idx] = vk_rt->vk_image_info().view;
 
-        auto& texture_info = info.render_targets[idx];
+        const auto& texture_info = info.render_targets[idx];
 
         formats[idx] = vulkan_helpers::convert_format(texture_info.format);
 
@@ -276,7 +288,7 @@ VkFramebuffer VulkanDeviceContext::create_framebuffer(const FramebufferInfo& inf
         .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_ATTACHMENTS_CREATE_INFO,
         .pNext = nullptr,
         .attachmentImageInfoCount = static_cast<uint32_t>(attachment_count),
-        .pAttachmentImageInfos = vk_attachment_image_info
+        .pAttachmentImageInfos = vk_attachment_image_info.data()
     };
 
     VkFramebufferCreateInfo create_info = vulkan_helpers::gen_framebuffer_create_info();
@@ -296,40 +308,42 @@ VkFramebuffer VulkanDeviceContext::create_framebuffer(const FramebufferInfo& inf
 
 VkRenderPass VulkanDeviceContext::create_render_pass(const RenderPassInfo& info)
 {
-    VkSubpassDescription    vk_subpass_descs[rend::constants::max_subpasses]{};
-    VkSubpassDependency     vk_subpass_deps[rend::constants::max_subpasses + 1]{};
-    VkAttachmentDescription vk_attachment_descs[rend::constants::max_framebuffer_attachments]{};
+    std::array<VkSubpassDescription, rend::constants::max_subpasses> vk_subpass_descs{};
+    std::array<VkSubpassDependency, rend::constants::max_subpasses + 1> vk_subpass_deps{};
+    std::array<VkAttachmentDescription, rend::constants::max_framebuffer_attachments> vk_attachment_descs{};
 
-    VkAttachmentReference vk_attachment_refs[rend::constants::max_subpasses * rend::constants::max_framebuffer_attachments]{};
-    uint32_t              vk_preserve_refs[rend::constants::max_subpasses * rend::constants::max_framebuffer_attachments]{};
-    size_t                vk_attachment_ref_block_start{ 0 };
-    size_t                vk_preserve_ref_block_start{ 0 };
+    std::array<VkAttachmentReference, rend::constants::max_subpasses * rend::constants::max_framebuffer_attachments> vk_attachment_refs{};
+    std::array<uint32_t, rend::constants::max_subpasses * rend::constants::max_framebuffer_attachments> vk_preserve_refs{};
+    size_t vk_attachment_ref_block_start{ 0 };
+    size_t vk_preserve_ref_block_start{ 0 };
 
-    for(size_t subpass_idx{ 0 }; subpass_idx < info.subpasses.size(); ++subpass_idx)
+    for (size_t subpass_idx{ 0 }; subpass_idx < info.subpasses.size(); ++subpass_idx)
     {
-        const SubPassDescription& rend_subpass  = info.subpasses[subpass_idx];
+        const SubPassDescription& rend_subpass = info.subpasses[subpass_idx];
         VkSubpassDescription& vk_subpass = vk_subpass_descs[subpass_idx];
 
         vk_subpass.flags = 0;
         vk_subpass.pipelineBindPoint = vulkan_helpers::convert_pipeline_bind_point(rend_subpass.bind_point);
 
         // Colour attachments
+        if (!rend_subpass.colour_attachment_infos.empty())
         {
             size_t colour_attach_block_start = vk_attachment_ref_block_start;
 
-            for(size_t attachment_idx{ 0 }; attachment_idx < rend_subpass.colour_attachment_infos.size(); ++attachment_idx)
+            for (size_t attachment_idx{ 0 }; attachment_idx < rend_subpass.colour_attachment_infos.size(); ++attachment_idx)
             {
                 VkAttachmentReference& ref = vk_attachment_refs[colour_attach_block_start + attachment_idx];
                 ref.attachment = rend_subpass.colour_attachment_infos[attachment_idx];
                 ref.layout     = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
             }
 
-            vk_subpass.colorAttachmentCount = (uint32_t)rend_subpass.colour_attachment_infos.size();
+            vk_subpass.colorAttachmentCount = static_cast<uint32_t>(rend_subpass.colour_attachment_infos.size());
             vk_subpass.pColorAttachments    = &vk_attachment_refs[colour_attach_block_start];
             vk_attachment_ref_block_start   = (colour_attach_block_start + rend_subpass.colour_attachment_infos.size());
         }
 
         // Input attachments
+        if (!rend_subpass.input_attachment_infos.empty())
         {
             size_t input_attach_block_start = vk_attachment_ref_block_start;
 
@@ -340,12 +354,13 @@ VkRenderPass VulkanDeviceContext::create_render_pass(const RenderPassInfo& info)
                 ref.layout     = VK_IMAGE_LAYOUT_UNDEFINED;
             }
 
-            vk_subpass.inputAttachmentCount = (uint32_t)rend_subpass.input_attachment_infos.size();
+            vk_subpass.inputAttachmentCount = static_cast<uint32_t>(rend_subpass.input_attachment_infos.size());
             vk_subpass.pInputAttachments    = &vk_attachment_refs[input_attach_block_start];
             vk_attachment_ref_block_start   = (input_attach_block_start + rend_subpass.input_attachment_infos.size());
         }
 
         // Preserve
+        if (!rend_subpass.preserve_attachments.empty())
         {
             size_t preserve_attach_block_start = vk_preserve_ref_block_start;
 
@@ -354,38 +369,32 @@ VkRenderPass VulkanDeviceContext::create_render_pass(const RenderPassInfo& info)
                 vk_preserve_refs[preserve_attach_block_start + attachment_idx] = rend_subpass.preserve_attachments[attachment_idx];
             }
 
-            vk_subpass.preserveAttachmentCount = (uint32_t)rend_subpass.preserve_attachments.size();
+            vk_subpass.preserveAttachmentCount = static_cast<uint32_t>(rend_subpass.preserve_attachments.size());
             vk_subpass.pPreserveAttachments    = &vk_preserve_refs[preserve_attach_block_start];
             vk_preserve_ref_block_start = (preserve_attach_block_start + rend_subpass.preserve_attachments.size());
         }
 
         // Resolve
+        if (!rend_subpass.resolve_attachment_infos.empty())
         {
             size_t resolve_attach_block_start = vk_attachment_ref_block_start;
 
-            for(size_t attachment_idx{ 0 }; attachment_idx < rend_subpass.resolve_attachment_infos.size(); ++attachment_idx)
+            for (size_t attachment_idx{ 0 }; attachment_idx < rend_subpass.resolve_attachment_infos.size(); ++attachment_idx)
             {
                 VkAttachmentReference& ref = vk_attachment_refs[resolve_attach_block_start + attachment_idx];
                 ref.attachment = rend_subpass.resolve_attachment_infos[attachment_idx];
                 ref.layout     = VK_IMAGE_LAYOUT_UNDEFINED;
             }
 
-            if(rend_subpass.resolve_attachment_infos.size() > 0)
-            {
-                vk_subpass.pResolveAttachments = &vk_attachment_refs[resolve_attach_block_start];
-            }
-            else
-            {
-                vk_subpass.pResolveAttachments = nullptr;
-            }
-
+            vk_subpass.pResolveAttachments = &vk_attachment_refs[resolve_attach_block_start];
             vk_attachment_ref_block_start  = (resolve_attach_block_start + rend_subpass.resolve_attachment_infos.size());
         }
 
         // Depth stencil
+        if (rend_subpass.depth_stencil_attachment)
         {
             VkAttachmentReference& ref = vk_attachment_refs[vk_attachment_ref_block_start];
-            ref.attachment = rend_subpass.depth_stencil_attachment;
+            ref.attachment = *rend_subpass.depth_stencil_attachment;
             ref.layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
             vk_subpass.pDepthStencilAttachment = &vk_attachment_refs[vk_attachment_ref_block_start];
@@ -411,13 +420,13 @@ VkRenderPass VulkanDeviceContext::create_render_pass(const RenderPassInfo& info)
     VkSubpassDependency& final_dep = vk_subpass_deps[info.subpass_dependencies.size() - 1];
     vk_subpass_deps[info.subpass_dependencies.size()] =
     {
-        static_cast<uint32_t>(info.subpass_dependencies.size() - 1),
-        VK_SUBPASS_EXTERNAL,
-        final_dep.dstStageMask,
-        VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-        final_dep.dstAccessMask,
-        VK_ACCESS_MEMORY_READ_BIT,
-        static_cast<VkDependencyFlags>(0)
+        .srcSubpass = static_cast<uint32_t>(info.subpass_dependencies.size() - 1),
+        .dstSubpass = VK_SUBPASS_EXTERNAL,
+        .srcStageMask = final_dep.dstStageMask,
+        .dstStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+        .srcAccessMask = final_dep.dstAccessMask,
+        .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT,
+        .dependencyFlags =  static_cast<VkDependencyFlags>(0)
     };
 
     // Set the attachment descriptions
@@ -429,12 +438,12 @@ VkRenderPass VulkanDeviceContext::create_render_pass(const RenderPassInfo& info)
     }
 
     VkRenderPassCreateInfo create_info = vulkan_helpers::gen_render_pass_create_info();
-    create_info.attachmentCount = (uint32_t)info.attachment_infos.size();
-    create_info.pAttachments    = &vk_attachment_descs[0];
-    create_info.subpassCount    = (uint32_t)info.subpasses.size();
-    create_info.pSubpasses      = &vk_subpass_descs[0];
-    create_info.dependencyCount = (uint32_t)(info.subpasses.size() + 1);
-    create_info.pDependencies   = &vk_subpass_deps[0];
+    create_info.attachmentCount = static_cast<uint32_t>(info.attachment_infos.size());
+    create_info.pAttachments    = vk_attachment_descs.data();
+    create_info.subpassCount    = static_cast<uint32_t>(info.subpasses.size());
+    create_info.pSubpasses      = vk_subpass_descs.data();
+    create_info.dependencyCount = static_cast<uint32_t>((info.subpass_dependencies.size() + 1));
+    create_info.pDependencies   = vk_subpass_deps.data();
 
     VkRenderPass vk_render_pass = _logical_device->create_render_pass(create_info);
     return vk_render_pass;
@@ -449,13 +458,13 @@ VkRenderPass VulkanDeviceContext::create_render_pass(const RenderPassInfo& info)
 
 VkPipelineLayout VulkanDeviceContext::create_pipeline_layout(const PipelineLayoutInfo& info)
 {
-    std::array<VkDescriptorSetLayout, (int)DescriptorUpdateRate::Count> vk_descriptor_set_layouts{};
+    std::array<VkDescriptorSetLayout, static_cast<int>(DescriptorUpdateRate::Count)> vk_descriptor_set_layouts{};
     //vk_descriptor_set_layouts.reserve(info.descriptor_set_layouts.size());
 
     assert(info.descriptor_set_layouts.size() == vk_descriptor_set_layouts.size());
 
     //for(auto* desc_set_layout : info.descriptor_set_layouts)
-    for(int idx = 0; idx < (int)DescriptorUpdateRate::Count; ++idx)
+    for(int idx = 0; idx < static_cast<int>(DescriptorUpdateRate::Count); ++idx)
     {
         vk_descriptor_set_layouts[idx] = static_cast<VulkanDescriptorSetLayout*>(info.descriptor_set_layouts[idx])->vk_handle();
     }
@@ -463,7 +472,7 @@ VkPipelineLayout VulkanDeviceContext::create_pipeline_layout(const PipelineLayou
     std::vector<VkPushConstantRange> vk_push_constant_ranges;
     vk_push_constant_ranges.reserve(info.push_constant_ranges.size());
 
-    for(auto& pcr : info.push_constant_ranges)
+    for(const auto& pcr : info.push_constant_ranges)
     {
         vk_push_constant_ranges.push_back(vulkan_helpers::convert_push_constant_range(pcr));
     }
@@ -488,7 +497,7 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
     pipeline_create_info.basePipelineIndex  = 0;
 
     // Shader stages
-    VkPipelineShaderStageCreateInfo shader_create_infos[SHADER_STAGE_COUNT]{};
+    std::array<VkPipelineShaderStageCreateInfo, SHADER_STAGE_COUNT> shader_create_infos{};
     int create_info_idx{ 0 };
 
     const Shader* vertex_shader = info.shader_set->get_shader(ShaderIndex::SHADER_INDEX_VERTEX);
@@ -514,15 +523,15 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
     }
 
     pipeline_create_info.stageCount = create_info_idx;
-    pipeline_create_info.pStages    = &shader_create_infos[0];
+    pipeline_create_info.pStages    = shader_create_infos.data();
 
     // Color blend attachments
     create_info_idx = 0;
-    VkPipelineColorBlendAttachmentState vk_colour_blend_attachments[constants::max_framebuffer_attachments]{};
+    std::array<VkPipelineColorBlendAttachmentState, constants::max_framebuffer_attachments> vk_colour_blend_attachments{};
     for(size_t colour_blend_idx{ 0 }; colour_blend_idx < info.colour_blending_info.blend_attachments_count; ++colour_blend_idx)
     {
         const ColourBlendAttachment* attachment = &info.colour_blending_info.blend_attachments[colour_blend_idx];
-        vk_colour_blend_attachments[colour_blend_idx].blendEnable         = attachment->blend_enabled;
+        vk_colour_blend_attachments[colour_blend_idx].blendEnable         = static_cast<VkBool32>(attachment->blend_enabled);
         vk_colour_blend_attachments[colour_blend_idx].srcColorBlendFactor = vulkan_helpers::convert_blend_factor(attachment->colour_src_factor);
         vk_colour_blend_attachments[colour_blend_idx].dstColorBlendFactor = vulkan_helpers::convert_blend_factor(attachment->colour_dst_factor);
         vk_colour_blend_attachments[colour_blend_idx].colorBlendOp        = vulkan_helpers::convert_blend_op(attachment->colour_blend_op);
@@ -534,10 +543,10 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
     }
 
     VkPipelineColorBlendStateCreateInfo colour_blend_state_create_info = vulkan_helpers::gen_colour_blend_state_create_info();
-    colour_blend_state_create_info.logicOpEnable     = info.colour_blending_info.logic_op_enabled;
+    colour_blend_state_create_info.logicOpEnable     = static_cast<VkBool32>(info.colour_blending_info.logic_op_enabled);
     colour_blend_state_create_info.logicOp           = vulkan_helpers::convert_logic_op(info.colour_blending_info.logic_op);
     colour_blend_state_create_info.attachmentCount   = create_info_idx;
-    colour_blend_state_create_info.pAttachments      = vk_colour_blend_attachments;
+    colour_blend_state_create_info.pAttachments      = vk_colour_blend_attachments.data();
     colour_blend_state_create_info.blendConstants[0] = info.colour_blending_info.blend_constants[0];
     colour_blend_state_create_info.blendConstants[1] = info.colour_blending_info.blend_constants[1];
     colour_blend_state_create_info.blendConstants[2] = info.colour_blending_info.blend_constants[2];
@@ -547,29 +556,29 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
 
     // Dynamic states 
     create_info_idx = 0;
-    VkDynamicState vk_dynamic_states[constants::max_dynamic_states]{};
-    if((info.dynamic_states & DynamicState::VIEWPORT) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::VIEWPORT);
-    if((info.dynamic_states & DynamicState::SCISSOR) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::SCISSOR);
-    if((info.dynamic_states & DynamicState::LINE_WIDTH) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::LINE_WIDTH);
-    if((info.dynamic_states & DynamicState::DEPTH_BIAS) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::DEPTH_BIAS);
-    if((info.dynamic_states & DynamicState::BLEND_CONSTANTS) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::BLEND_CONSTANTS);
-    if((info.dynamic_states & DynamicState::DEPTH_BOUNDS) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::DEPTH_BOUNDS);
-    if((info.dynamic_states & DynamicState::STENCIL_COMPARE_MASK) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::STENCIL_COMPARE_MASK);
-    if((info.dynamic_states & DynamicState::STENCIL_WRITE_MASK) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::STENCIL_WRITE_MASK);
-    if((info.dynamic_states & DynamicState::STENCIL_REFERENCE) != DynamicState::NONE) vk_dynamic_states[create_info_idx++] = vulkan_helpers::convert_dynamic_state(DynamicState::STENCIL_REFERENCE);
+    std::array<VkDynamicState, constants::max_dynamic_states> vk_dynamic_states{};
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::VIEWPORT, vk_dynamic_states, create_info_idx);
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::SCISSOR, vk_dynamic_states, create_info_idx);
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::LINE_WIDTH, vk_dynamic_states, create_info_idx);
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::DEPTH_BIAS, vk_dynamic_states, create_info_idx);
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::BLEND_CONSTANTS, vk_dynamic_states, create_info_idx);
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::DEPTH_BOUNDS, vk_dynamic_states, create_info_idx);
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::STENCIL_COMPARE_MASK, vk_dynamic_states, create_info_idx);
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::STENCIL_WRITE_MASK, vk_dynamic_states, create_info_idx);
+    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::STENCIL_REFERENCE, vk_dynamic_states, create_info_idx);
 
     VkPipelineDynamicStateCreateInfo dynamic_state_create_info = vulkan_helpers::gen_dynamic_state_create_info();
     dynamic_state_create_info.dynamicStateCount = create_info_idx;
-    dynamic_state_create_info.pDynamicStates    = vk_dynamic_states;
+    dynamic_state_create_info.pDynamicStates    = vk_dynamic_states.data();
 
     pipeline_create_info.pDynamicState = &dynamic_state_create_info;
 
     // Vertex input info
     create_info_idx = 0;
-    VkVertexInputBindingDescription vk_input_binding_descs[4]{}; // TODO: Figure out max input bindings
-    VkVertexInputAttributeDescription vk_attribute_descs[constants::max_vertex_attributes]{};
+    std::array<VkVertexInputBindingDescription, 4> vk_input_binding_descs{}; // TODO: Figure out max input bindings
+    std::array<VkVertexInputAttributeDescription, constants::max_vertex_attributes> vk_attribute_descs{};
 
-    auto& vertex_binding_info = info.shader_set->get_vertex_bindings();
+    const auto& vertex_binding_info = info.shader_set->get_vertex_bindings();
     for(size_t vb_idx = 0; vb_idx < vertex_binding_info.size(); ++vb_idx)
     {
         vk_input_binding_descs[vb_idx] = vulkan_helpers::convert_vertex_binding_info(vertex_binding_info[vb_idx]);
@@ -583,16 +592,16 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
 
     VkPipelineVertexInputStateCreateInfo vertex_input_state_create_info = vulkan_helpers::gen_vertex_input_state_create_info();
     vertex_input_state_create_info.vertexBindingDescriptionCount   = static_cast<uint32_t>(vertex_binding_info.size());
-    vertex_input_state_create_info.pVertexBindingDescriptions      = vk_input_binding_descs;
+    vertex_input_state_create_info.pVertexBindingDescriptions      = vk_input_binding_descs.data();
     vertex_input_state_create_info.vertexAttributeDescriptionCount = create_info_idx;
-    vertex_input_state_create_info.pVertexAttributeDescriptions    = vk_attribute_descs;
+    vertex_input_state_create_info.pVertexAttributeDescriptions    = vk_attribute_descs.data();
 
     pipeline_create_info.pVertexInputState = &vertex_input_state_create_info;
 
     // Input assembly info
     VkPipelineInputAssemblyStateCreateInfo input_assembly_create_info = vulkan_helpers::gen_input_assembly_state_create_info();
     input_assembly_create_info.topology               = vulkan_helpers::convert_topology(info.topology);
-    input_assembly_create_info.primitiveRestartEnable = info.primitive_restart;
+    input_assembly_create_info.primitiveRestartEnable = static_cast<VkBool32>(info.primitive_restart);
 
     pipeline_create_info.pInputAssemblyState = &input_assembly_create_info;
 
@@ -603,8 +612,8 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
     pipeline_create_info.pTessellationState = &tessellation_state_create_info;
 
     // Viewport info
-    VkViewport vk_viewports[rend::constants::max_viewports]{};
-    VkRect2D vk_scissors[rend::constants::max_scissors]{};
+    std::array<VkViewport, rend::constants::max_viewports> vk_viewports{};
+    std::array<VkRect2D, rend::constants::max_scissors> vk_scissors{};
 
     if((info.dynamic_states & DynamicState::VIEWPORT) == DynamicState::NONE)
     {
@@ -632,9 +641,9 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
 
     VkPipelineViewportStateCreateInfo viewport_state_create_info = vulkan_helpers::gen_viewport_state_create_info();
     viewport_state_create_info.viewportCount = info.viewport_info_count;
-    viewport_state_create_info.pViewports    = &vk_viewports[0];
+    viewport_state_create_info.pViewports    = vk_viewports.data();
     viewport_state_create_info.scissorCount  = info.scissor_info_count;
-    viewport_state_create_info.pScissors     = &vk_scissors[0];
+    viewport_state_create_info.pScissors     = vk_scissors.data();
 
     pipeline_create_info.pViewportState = &viewport_state_create_info;
 
@@ -656,11 +665,11 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
     // Multisampling info
     VkPipelineMultisampleStateCreateInfo multisample_state_create_info = vulkan_helpers::gen_multisample_state_create_info();
     multisample_state_create_info.rasterizationSamples  = vulkan_helpers::convert_sample_count(info.multisampling_info.sample_count);
-    multisample_state_create_info.sampleShadingEnable   = info.multisampling_info.sample_shading_enabled;
+    multisample_state_create_info.sampleShadingEnable   = static_cast<VkBool32>(info.multisampling_info.sample_shading_enabled);
     multisample_state_create_info.minSampleShading      = info.multisampling_info.min_sample_shading;
     multisample_state_create_info.pSampleMask           = &info.multisampling_info.sample_mask;
-    multisample_state_create_info.alphaToCoverageEnable = info.multisampling_info.alpha_to_coverage_enabled;
-    multisample_state_create_info.alphaToOneEnable      = info.multisampling_info.alpha_to_one_enabled;
+    multisample_state_create_info.alphaToCoverageEnable = static_cast<VkBool32>(info.multisampling_info.alpha_to_coverage_enabled);
+    multisample_state_create_info.alphaToOneEnable      = static_cast<VkBool32>(info.multisampling_info.alpha_to_one_enabled);
 
     pipeline_create_info.pMultisampleState = &multisample_state_create_info;
 
@@ -696,7 +705,8 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
 
 VkDescriptorPool VulkanDeviceContext::create_descriptor_pool(const DescriptorPoolInfo& info)
 {
-    VkDescriptorPoolSize vk_pool_sizes[static_cast<uint32_t>(DescriptorType::COUNT)]{};
+    std::array<VkDescriptorPoolSize, static_cast<uint32_t>(DescriptorType::COUNT)> vk_pool_sizes{};
+
     for(size_t idx{ 0 }; idx < info.pool_sizes_count; ++idx)
     {
         vk_pool_sizes[idx].type            = vulkan_helpers::convert_descriptor_type(info.pool_sizes[idx].type);
@@ -706,7 +716,7 @@ VkDescriptorPool VulkanDeviceContext::create_descriptor_pool(const DescriptorPoo
     VkDescriptorPoolCreateInfo vk_info = vulkan_helpers::gen_descriptor_pool_create_info();
     vk_info.flags                      = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
     vk_info.maxSets                    = info.max_sets;
-    vk_info.pPoolSizes                 = vk_pool_sizes;
+    vk_info.pPoolSizes                 = vk_pool_sizes.data();
     vk_info.poolSizeCount              = info.pool_sizes_count;
 
    VkDescriptorPool vk_pool = _logical_device->create_descriptor_pool(vk_info); 
@@ -889,20 +899,24 @@ void VulkanDeviceContext::destroy_command_pool(VkCommandPool command_pool)
     _logical_device->destroy_command_pool(command_pool);
 }
 
-void VulkanDeviceContext::write_descriptor_bindings(VkDescriptorSet vk_set, const std::vector<DescriptorSetBinding>& bindings)
+void VulkanDeviceContext::write_descriptor_bindings(VkDescriptorSet descriptor_set, const std::vector<DescriptorSetBinding>& bindings)
 {
+    // TODO: figure out good values
+    const int C_DESC_BUFFERS_MAX = 8;
+    const int C_DESC_IMAGES_MAX = 8;
+
     std::vector<VkWriteDescriptorSet> vk_write_sets;
-    std::array<VkDescriptorBufferInfo, 8> vk_desc_buffer_infos{};
-    std::array<VkDescriptorImageInfo, 8> vk_desc_image_infos{};
+    std::array<VkDescriptorBufferInfo, C_DESC_BUFFERS_MAX> vk_desc_buffer_infos{};
+    std::array<VkDescriptorImageInfo, C_DESC_IMAGES_MAX> vk_desc_image_infos{};
 
     size_t desc_buffer_idx = 0;
     size_t desc_image_idx = 0;
-    for(auto& binding : bindings)
+    for(const auto& binding : bindings)
     {
         VkWriteDescriptorSet write_desc = {};
         write_desc.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         write_desc.pNext            = nullptr;
-        write_desc.dstSet           = vk_set;
+        write_desc.dstSet           = descriptor_set;
         write_desc.dstBinding       = binding.slot;
         write_desc.dstArrayElement  = 0;
         write_desc.descriptorCount  = 1;
@@ -915,7 +929,7 @@ void VulkanDeviceContext::write_descriptor_bindings(VkDescriptorSet vk_set, cons
             {
                 //VulkanImageInfo& image_info = *_vk_image_infos.get(binding.handle);
 
-                auto& image_info = static_cast<VulkanTexture*>(binding.resource)->vk_image_info();
+                const auto& image_info = static_cast<VulkanTexture*>(binding.resource)->vk_image_info();
 
                 VkDescriptorImageInfo vk_descriptor_image_info{};
                 //vk_descriptor_image_info.sampler = *_vk_samplers.get(image_info.sampler_handle);
@@ -936,7 +950,7 @@ void VulkanDeviceContext::write_descriptor_bindings(VkDescriptorSet vk_set, cons
             {
                 //VulkanBufferInfo& buffer_info = *_vk_buffer_infos.get(binding.handle);
 
-                auto& buffer_info = static_cast<VulkanBuffer*>(binding.resource)->vk_buffer_info();
+                const auto& buffer_info = static_cast<VulkanBuffer*>(binding.resource)->vk_buffer_info();
 
                 VkDescriptorBufferInfo vk_buffer_info{};
                 vk_buffer_info.buffer  = buffer_info.buffer;
@@ -965,28 +979,28 @@ void VulkanDeviceContext::write_descriptor_bindings(VkDescriptorSet vk_set, cons
 void* VulkanDeviceContext::map_buffer_memory(GPUBuffer& buffer, size_t bytes)
 {
     void* mapped = nullptr;
-    auto& buffer_info = static_cast<VulkanBuffer&>(buffer).vk_buffer_info();
+    const auto& buffer_info = static_cast<VulkanBuffer&>(buffer).vk_buffer_info();
     _logical_device->map_memory(buffer_info.memory, bytes, 0, &mapped);
     return mapped;
 }
 
 void VulkanDeviceContext::unmap_buffer_memory(GPUBuffer& buffer)
 {
-    auto& buffer_info = static_cast<VulkanBuffer&>(buffer).vk_buffer_info();
+    const auto& buffer_info = static_cast<VulkanBuffer&>(buffer).vk_buffer_info();
     _logical_device->unmap_memory(buffer_info.memory);
 }
 
 void* VulkanDeviceContext::map_image_memory(GPUTexture& texture, size_t bytes)
 {
     void* mapped = nullptr;
-    auto& image_info = static_cast<VulkanTexture&>(texture).vk_image_info();
+    const auto& image_info = static_cast<VulkanTexture&>(texture).vk_image_info();
     _logical_device->map_memory(image_info.memory, bytes, 0, &mapped);
     return mapped;
 }
 
 void VulkanDeviceContext::unmap_image_memory(GPUTexture& texture)
 {
-    auto& image_info = static_cast<VulkanTexture&>(texture).vk_image_info();
+    const auto& image_info = static_cast<VulkanTexture&>(texture).vk_image_info();
     _logical_device->unmap_memory(image_info.memory);
 }
 
@@ -1004,8 +1018,8 @@ void VulkanDeviceContext::set_debug_name(const std::string& name, VkObjectType t
 VkBool32 VulkanDeviceContext::_validation_message_callback(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT types, const VkDebugUtilsMessengerCallbackDataEXT* callback_data, void* userdata)
 {
     std::string msg = "VALIDATION | " + std::string(callback_data->pMessage);
-    core::logging::LogManager::write(C_VALIDATION_LOG_CHANNEL_NAME, msg);
-    std::cerr << msg << std::endl;
+    core::logging::LogManager::write("validation_channel", msg);
+    std::cerr << msg << "\n";
     return VK_TRUE;
 }
 
@@ -1034,7 +1048,7 @@ VkImageView VulkanDeviceContext::_create_image_view(VkImage image, VkFormat form
     create_info.subresourceRange.baseArrayLayer = 0;
     create_info.subresourceRange.layerCount = layers;
 
-    auto image_view = _logical_device->create_image_view(create_info);
+    auto* image_view = _logical_device->create_image_view(create_info);
 
     return image_view;
 }
@@ -1058,7 +1072,7 @@ VkSampler VulkanDeviceContext::_create_sampler(void)
     create_info.borderColor             = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
     create_info.unnormalizedCoordinates = VK_FALSE;
 
-    auto sampler = _logical_device->create_sampler(create_info);
+    auto* sampler = _logical_device->create_sampler(create_info);
 
     return sampler;
 }

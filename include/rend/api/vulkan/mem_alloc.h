@@ -1,13 +1,8 @@
 #ifndef REND_MEM_ALLOC_H
 #define REND_MEM_ALLOC_H
 
+#include <cstddef>
 #include <cstdint>
-
-namespace rend
-{
-class VulkanIndexBuffer;
-class VulkanVertexBuffer;
-}
 
 namespace rend::vkal::memory
 {
@@ -21,7 +16,7 @@ class MemAlloc
 {
 public:
     MemAlloc(MemAllocatorBase& owner, uint32_t offset, size_t bytes);
-    ~MemAlloc(void);
+    ~MemAlloc(void) = default;
 
     MemAlloc(const MemAlloc& other)            = default;
     MemAlloc(MemAlloc&& other)                 = default;

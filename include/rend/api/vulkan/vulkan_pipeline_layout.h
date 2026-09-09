@@ -2,6 +2,8 @@
 #define REND_API_VULKAN_VULKAN_PIPELINE_LAYOUT_H
 
 #include "rend/core/pipeline_layout.h"
+
+#include <string>
 #include <vulkan/vulkan.h>
 
 namespace rend

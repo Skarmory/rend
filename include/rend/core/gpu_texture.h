@@ -9,8 +9,8 @@
 #include "rend/core/texture_info.h"
 
 #include <cstdint>
+#include <cstddef>
 #include <string>
-#include <vector>
 
 namespace rend
 {

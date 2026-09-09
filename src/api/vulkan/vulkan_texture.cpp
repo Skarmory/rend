@@ -2,6 +2,12 @@
 
 using namespace rend;
 
+namespace rend
+{
+    struct TextureInfo;
+}
+
+
 VulkanTexture::VulkanTexture(const std::string& name, const TextureInfo& info, const VulkanImageInfo& vk_image_info)
     :
         GPUTexture(name, info),

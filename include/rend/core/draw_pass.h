@@ -1,15 +1,14 @@
 #ifndef REND_CORE_DRAW_PASS_H
 #define REND_CORE_DRAW_PASS_H
 
+#include "rend/rend_api.h"
+#include "rend/core/rend_defs.h"
+#include "rend/core/gpu_resource.h"
+#include "rend/core/sub_pass.h"
+
 #include <stdint.h>
 #include <string>
 #include <vector>
-
-//#include "rend/core/draw_item.h"
-#include "rend/rend_api.h"
-#include "rend/core/gpu_resource.h"
-//#include "rend/core/rend_object.h"
-#include "rend/core/sub_pass.h"
 
 namespace rend
 {
@@ -17,10 +16,7 @@ namespace rend
 class CommandBuffer;
 class Pipeline;
 class RenderPass;
-class ShaderSet;
-class SubPass;
 struct PerPassData;
-struct SubPassInfo;
 
 struct DrawPassInfo
 {

@@ -2,6 +2,11 @@
 
 using namespace rend;
 
+namespace rend
+{
+    class ShaderSet;
+}
+
 Pipeline::Pipeline(const std::string& name, const PipelineInfo& info)
     :
         GPUResource(name),

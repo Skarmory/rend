@@ -1,26 +1,23 @@
 #ifndef REND_CORE_FRAME_H
 #define REND_CORE_FRAME_H
 
-#include <string>
-#include <vector>
-
 #include "rend/rend_api.h"
 #include "rend/api/vulkan/swapchain_acquire.h"
 
-#include "rend/core/draw_item.h"
-#include "rend/core/rend_defs.h"
+#include <stdint.h>
+#include <string>
+#include <vector>
 
 namespace rend
 {
 
 class CommandBuffer;
+class DescriptorSet;
 class Semaphore;
 class Fence;
 class Framebuffer;
 class GPUBuffer;
 class GPUTexture;
-
-struct SwapchainAcquire;
 
 struct REND_API FrameData
 {
@@ -35,6 +32,8 @@ struct REND_API FrameData
     std::vector<Framebuffer*> framebuffers;
     std::vector<GPUTexture*>  render_targets;
     std::vector<GPUBuffer*>   staging_buffers_used;
+    DescriptorSet* current_view_set{ nullptr };
+    DescriptorSet* current_material_set{ nullptr };
 
     [[nodiscard]] GPUTexture*  find_render_target(const std::string& name) const;
     [[nodiscard]] Framebuffer* find_framebuffer(const std::string& name) const;

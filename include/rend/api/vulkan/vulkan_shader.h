@@ -1,8 +1,10 @@
 #ifndef REND_API_VULKAN_VULKAN_SHADER_H
 #define REND_API_VULKAN_VULKAN_SHADER_H
 
+#include "rend/core/rend_defs.h"
 #include "rend/core/shader.h"
 
+#include <stddef.h>
 #include <string>
 #include <vulkan/vulkan.h>
 

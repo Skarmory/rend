@@ -9,6 +9,7 @@
 
 #include <array>
 #include <string>
+#include <vector>
 
 // TODO: Fold this entirely into shader set?
 
@@ -16,7 +17,6 @@ namespace rend
 {
 
 class DescriptorSetLayout;
-struct PushConstantRange;
 
 struct PipelineLayoutInfo
 {

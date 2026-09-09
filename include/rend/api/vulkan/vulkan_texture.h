@@ -9,7 +9,7 @@
 namespace rend
 {
 
-struct VulkanImageInfo;
+struct TextureInfo;
 
 class VulkanTexture : public GPUTexture
 {

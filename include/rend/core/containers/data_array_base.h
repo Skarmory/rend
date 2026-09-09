@@ -26,7 +26,7 @@ public:
     DataArrayBase(size_t item_size, size_t capacity);
     DataArrayBase(const DataArrayBase&)            = delete;
     DataArrayBase& operator=(const DataArrayBase&) = delete;
-    DataArrayBase(DataArrayBase&& other);
+    DataArrayBase(DataArrayBase&& other) noexcept;
     DataArrayBase& operator=(DataArrayBase&& other) noexcept;
     virtual ~DataArrayBase(void);
 
@@ -38,13 +38,13 @@ public:
     uint32_t         max_used(void) const;
 
 protected:
-    uint64_t        _get_gen(DataArrayHandle handle) const;
-    uint64_t        _get_idx(DataArrayHandle handle) const;
-    DataArrayHandle _make_handle(uint64_t generation, uint64_t idx) const;
-    DataArrayHandle _make_invalid_handle(uint64_t generation, uint64_t idx) const;
-    DataArrayHandle _allocate(void);
-    void            _deallocate(uint64_t idx, uint64_t gen);
-    bool            _has_free_items(void) const;
+    static uint64_t        _get_gen(DataArrayHandle handle);
+    static uint64_t        _get_idx(DataArrayHandle handle);
+    static DataArrayHandle _make_handle(uint64_t generation, uint64_t idx);
+    static DataArrayHandle _make_invalid_handle(uint64_t generation, uint64_t idx);
+    DataArrayHandle        _allocate(void);
+    void                   _deallocate(uint64_t idx, uint64_t gen);
+    bool                   _has_free_items(void) const;
 
 /* Data */
 protected:

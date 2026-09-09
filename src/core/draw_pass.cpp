@@ -1,6 +1,5 @@
 #include "rend/core/draw_pass.h"
 
-#include "rend/core/renderer.h"
 #include "rend/core/render_pass.h"
 #include "rend/core/sub_pass.h"
 
@@ -8,7 +7,7 @@
 #include "rend/core/logging/log_helper_funcs.h"
 #include "rend/core/logging/log_manager.h"
 
-//#include <sstream>
+#include <cstddef>
 
 using namespace rend;
 
@@ -30,7 +29,7 @@ DrawPass::DrawPass(const std::string& name, const DrawPassInfo& info)
         SubPassInfo sp_info =
         {
             .pipeline = info.subpass_pipelines[i],
-            .subpass_index = (uint32_t)i
+            .subpass_index = static_cast<uint32_t>(i)
         };
 
         //auto* subpass = rr.create_sub_pass(ss.str(), sp_info);

@@ -7,13 +7,12 @@
 #include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
-#include <vector>
 
 namespace rend
 {
-
-class DescriptorSet;
 
 struct BufferInfo
 {

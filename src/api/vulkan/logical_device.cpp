@@ -21,7 +21,7 @@
 
 using namespace rend;
 
-LogicalDevice::LogicalDevice(const PhysicalDevice* physical_device, const QueueFamily* const graphics_family, const QueueFamily* const transfer_family, const std::vector<DeviceFeature>& features)
+LogicalDevice::LogicalDevice(const PhysicalDevice& physical_device, const QueueFamily* const graphics_family, const QueueFamily* const transfer_family, const std::vector<DeviceFeature>& features)
 {
     auto& logger = core::logging::LogManager::get_instance();
     logger.add_log_file(core::logging::C_RENDERER_LOG_FILE_NAME);
@@ -32,14 +32,15 @@ LogicalDevice::LogicalDevice(const PhysicalDevice* physical_device, const QueueF
     float priority = 1.0f;
 
     std::set<uint32_t> unique_queue_families;
-    if(graphics_family)
+    if (graphics_family != nullptr)
     {
         unique_queue_families.emplace(graphics_family->get_index());
         unique_queue_families.emplace(transfer_family->get_index());
     }
 
     std::vector<VkDeviceQueueCreateInfo> device_queue_create_infos;
-    for(uint32_t queue_family : unique_queue_families)
+    device_queue_create_infos.reserve(unique_queue_families.size());
+    for (uint32_t queue_family : unique_queue_families)
     {
         device_queue_create_infos.push_back({
             .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
@@ -56,20 +57,20 @@ LogicalDevice::LogicalDevice(const PhysicalDevice* physical_device, const QueueF
         vk::device_ext::khr::swapchain
     };
 
-    PhysicalDeviceFeatures device_features = PhysicalDeviceFeatures::make_device_features(features);
-    device_features.vk_1_1_features.pNext = &device_features.vk_1_2_features;
-    device_features.vk_1_2_features.pNext = nullptr;
+    const auto& pdev_features = physical_device.get_features();
 
-    VkPhysicalDeviceFeatures2 vk_device_features_2{};
-    vk_device_features_2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-    vk_device_features_2.pNext = &device_features.vk_1_1_features;
-    vk_device_features_2.features = device_features.vk_1_0_features;
+    VkPhysicalDeviceFeatures2 vk_features =
+    {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+        .pNext = const_cast<VkPhysicalDeviceVulkan11Features*>(&pdev_features.vk_1_1_features),
+        .features = pdev_features.vk_1_0_features
+    };
 
     // Step 2: Create device 
     VkDeviceCreateInfo device_create_info =
     {
         .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-        .pNext = &vk_device_features_2,
+        .pNext = &vk_features,
         .flags = 0,
         .queueCreateInfoCount = static_cast<uint32_t>(device_queue_create_infos.size()),
         .pQueueCreateInfos = device_queue_create_infos.data(),
@@ -80,21 +81,21 @@ LogicalDevice::LogicalDevice(const PhysicalDevice* physical_device, const QueueF
         .pEnabledFeatures = nullptr
     };
 
-    VkResult result = vkCreateDevice(physical_device->get_handle(), &device_create_info, nullptr, &_vk_device);
+    VkResult result = vkCreateDevice(physical_device.get_handle(), &device_create_info, nullptr, &_vk_device);
     assert(result == VK_SUCCESS);
 
     // Step 3: Get queue handles
-    if(graphics_family)
+    if (graphics_family != nullptr)
     {
         vkGetDeviceQueue(_vk_device, graphics_family->get_index(), 0, &_vk_graphics_queue);
         vkGetDeviceQueue(_vk_device, transfer_family->get_index(), 0, &_vk_transfer_queue);
     }
 
-    _physical_device = physical_device;
+    _physical_device = &physical_device;
     _graphics_family = graphics_family;
     _transfer_family = transfer_family;
 
-    _ext_funcs.pfnSetDebugUtilsObjectNameEXT = (PFN_vkSetDebugUtilsObjectNameEXT) vkGetDeviceProcAddr(_vk_device, "vkSetDebugUtilsObjectNameEXT");
+    _ext_funcs.pfnSetDebugUtilsObjectNameEXT = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(vkGetDeviceProcAddr(_vk_device, "vkSetDebugUtilsObjectNameEXT"));
 }
 
 LogicalDevice::~LogicalDevice(void)
@@ -176,13 +177,9 @@ bool LogicalDevice::queue_submit(VkCommandBuffer* command_buffers, uint32_t comm
     };
 
     VkQueue queue = get_queue(type);
+    VkFence vk_fence = fence == nullptr ? VK_NULL_HANDLE : fence->vk_handle();
 
-    if(vkQueueSubmit(queue, 1, &submit_info, fence ? fence->vk_handle() : VK_NULL_HANDLE) != VK_SUCCESS)
-    {
-        return false;
-    }
-
-    return true;
+    return vkQueueSubmit(queue, 1, &submit_info, vk_fence) == VK_SUCCESS;
 }
 
 uint32_t LogicalDevice::find_memory_type(uint32_t desired_type, VkMemoryPropertyFlags memory_properties)
@@ -191,8 +188,8 @@ uint32_t LogicalDevice::find_memory_type(uint32_t desired_type, VkMemoryProperty
 
     for(uint32_t idx = 0; idx < properties.memoryTypeCount; idx++)
     {
-        bool required_type = desired_type & (1 << idx);
-        bool required_prop = memory_properties & properties.memoryTypes[idx].propertyFlags;
+        bool required_type = (desired_type & (1 << idx)) != 0u;
+        bool required_prop = (memory_properties & properties.memoryTypes[idx].propertyFlags) != 0u;
 
         if(required_type && required_prop)
         {
@@ -210,12 +207,12 @@ void LogicalDevice::wait_idle(void) const
 
 VkResult LogicalDevice::wait_for_fences(std::vector<VkFence>& fences, uint64_t timeout, bool wait_all) const
 {
-    return vkWaitForFences(_vk_device, (uint32_t)fences.size(), fences.data(), wait_all, timeout);
+    return vkWaitForFences(_vk_device, static_cast<uint32_t>(fences.size()), fences.data(), static_cast<VkBool32>(wait_all), timeout);
 }
 
 void LogicalDevice::reset_fences(std::vector<VkFence>& fences) const
 {
-    vkResetFences(_vk_device, (uint32_t)fences.size(), fences.data());
+    vkResetFences(_vk_device, static_cast<uint32_t>(fences.size()), fences.data());
 }
 
 VkResult LogicalDevice::acquire_next_image(Swapchain* swapchain, uint64_t timeout, Semaphore* semaphore, Fence* fence, uint32_t* image_index) const
@@ -224,8 +221,8 @@ VkResult LogicalDevice::acquire_next_image(Swapchain* swapchain, uint64_t timeou
         _vk_device,
         swapchain->vk_handle(),
         timeout,
-        semaphore ? semaphore->vk_handle() : VK_NULL_HANDLE,
-        fence ? fence->vk_handle() : VK_NULL_HANDLE,
+        semaphore != nullptr ? semaphore->vk_handle() : VK_NULL_HANDLE,
+        fence != nullptr ? fence->vk_handle() : VK_NULL_HANDLE,
         image_index
     );
 }
@@ -302,7 +299,7 @@ std::vector<VkDescriptorSet> LogicalDevice::allocate_descriptor_sets(std::vector
         .sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .pNext              = nullptr,
         .descriptorPool     = pool,
-        .descriptorSetCount = (uint32_t)layouts.size(),
+        .descriptorSetCount = static_cast<uint32_t>(layouts.size()),
         .pSetLayouts        = layouts.data()
     };
 
@@ -319,7 +316,7 @@ std::vector<VkDescriptorSet> LogicalDevice::allocate_descriptor_sets(std::vector
 
 void LogicalDevice::update_descriptor_sets(std::vector<VkWriteDescriptorSet>& write_sets) const
 {
-    vkUpdateDescriptorSets(_vk_device, (uint32_t)write_sets.size(), write_sets.data(), 0, nullptr);
+    vkUpdateDescriptorSets(_vk_device, static_cast<uint32_t>(write_sets.size()), write_sets.data(), 0, nullptr);
 }
 
 void LogicalDevice::free_descriptor_sets(const VkDescriptorSet* sets, uint32_t sets_count, VkDescriptorPool pool) const
@@ -349,7 +346,7 @@ std::vector<VkCommandBuffer> LogicalDevice::allocate_command_buffers(uint32_t co
 
 void LogicalDevice::free_command_buffers(std::vector<VkCommandBuffer>& buffers, VkCommandPool pool) const
 {
-    vkFreeCommandBuffers(_vk_device, pool, (uint32_t)buffers.size(), buffers.data());
+    vkFreeCommandBuffers(_vk_device, pool, static_cast<uint32_t>(buffers.size()), buffers.data());
 }
 
 VkDeviceMemory LogicalDevice::allocate_memory(VkMemoryAllocateInfo& alloc_info) const
@@ -390,7 +387,12 @@ void LogicalDevice::destroy_swapchain(VkSwapchainKHR swapchain) const
 VkRenderPass LogicalDevice::create_render_pass(VkRenderPassCreateInfo& create_info) const
 {
     VkRenderPass render_pass = VK_NULL_HANDLE;
-    vkCreateRenderPass(_vk_device, &create_info, nullptr, &render_pass);
+    auto result = vkCreateRenderPass(_vk_device, &create_info, nullptr, &render_pass);
+    if (result != VK_SUCCESS)
+    {
+        core::logging::LogManager::write(core::logging::C_DEVICE_LOG_CHANNEL_NAME, "DEVICE | vkCreateRenderPass error: " + std::to_string(result));
+    }
+
     return render_pass;
 }
 

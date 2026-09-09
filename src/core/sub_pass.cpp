@@ -3,6 +3,7 @@
 #include "rend/core/command_buffer.h"
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_manager.h"
+#include "rend/core/rend_defs.h"
 
 using namespace rend;
 
@@ -13,7 +14,7 @@ SubPass::SubPass(const std::string& name, const SubPassInfo& info)
 {
 }
 
-Pipeline& SubPass::get_pipeline(void)
+Pipeline& SubPass::get_pipeline(void) const
 {
     return *_info.pipeline;
 }

@@ -9,6 +9,10 @@
 #include "rend/api/vulkan/vulkan_render_pass.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 
+#include "rend/api/vulkan/vulkan_buffer_info.h"
+#include "rend/api/vulkan/vulkan_descriptor_set_info.h"
+#include "rend/api/vulkan/vulkan_image_info.h"
+
 #include "rend/core/command_buffer.h"
 #include "rend/core/descriptor_set.h"
 #include "rend/core/draw_item.h"
@@ -16,13 +20,10 @@
 #include "rend/core/gpu_texture.h"
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_manager.h"
-#include "rend/core/pipeline.h"
-#include "rend/core/pipeline_layout.h"
 #include "rend/core/rend_defs.h"
-#include "rend/core/render_pass.h"
 #include "rend/core/rend_constants.h"
 
-#include <cstdint>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -50,18 +51,18 @@ void VulkanCommandBuffer::bind_descriptor_sets(PipelineBindPoint bind_point, con
     const int c_descriptor_set_max = 8;
 
     VkPipelineBindPoint vk_bind_point   = vulkan_helpers::convert_pipeline_bind_point(bind_point);
-    VkPipelineLayout vk_pipeline_layout = static_cast<const VulkanPipelineLayout&>(pipeline_layout).vk_handle();
+    const auto& vk_pipeline_layout = static_cast<const VulkanPipelineLayout&>(pipeline_layout).vk_handle();
 
-    VkDescriptorSet vk_descriptor_sets[c_descriptor_set_max]{};
+    std::array<VkDescriptorSet, c_descriptor_set_max> vk_descriptor_sets;
     for(size_t i = 0; i < descriptor_sets.size(); ++i)
     {
-        auto& desc_set_info = static_cast<const VulkanDescriptorSet*>(descriptor_sets[i])->vk_set_info();
+        const auto& desc_set_info = static_cast<const VulkanDescriptorSet*>(descriptor_sets[i])->vk_set_info();
         vk_descriptor_sets[i] = desc_set_info.set;
     }
 
     uint32_t first_set = descriptor_sets.front()->get_update_rate();
 
-    vkCmdBindDescriptorSets(_vk_handle, vk_bind_point, vk_pipeline_layout, first_set, static_cast<uint32_t>(descriptor_sets.size()), vk_descriptor_sets, 0, nullptr);
+    vkCmdBindDescriptorSets(_vk_handle, vk_bind_point, vk_pipeline_layout, first_set, static_cast<uint32_t>(descriptor_sets.size()), vk_descriptor_sets.data(), 0, nullptr);
 }
 
 void VulkanCommandBuffer::bind_pipeline(PipelineBindPoint bind_point, const Pipeline& pipeline)
@@ -78,7 +79,7 @@ void VulkanCommandBuffer::bind_vertex_buffer(const GPUBuffer& vertex_buffer)
     //TODO: Handle non-0 offsets
     //TODO: Handle non-0 first binding
     VkDeviceSize offset = 0;
-    auto& vertex_buffer_info = static_cast<const VulkanBuffer&>(vertex_buffer).vk_buffer_info();
+    const auto& vertex_buffer_info = static_cast<const VulkanBuffer&>(vertex_buffer).vk_buffer_info();
 
     vkCmdBindVertexBuffers(_vk_handle, 0, 1, &vertex_buffer_info.buffer, &offset);
 }
@@ -89,30 +90,30 @@ void VulkanCommandBuffer::bind_index_buffer(const GPUBuffer& index_buffer)
 
     //TODO: Handle non-0 offsets
     VkDeviceSize offset = 0;
-    auto& index_buffer_info = static_cast<const VulkanBuffer&>(index_buffer).vk_buffer_info();
+    const auto& index_buffer_info = static_cast<const VulkanBuffer&>(index_buffer).vk_buffer_info();
 
     vkCmdBindIndexBuffer(_vk_handle, index_buffer_info.buffer, offset, VK_INDEX_TYPE_UINT32);
 }
 
 void VulkanCommandBuffer::blit(const GPUTexture& src, const GPUTexture& dst)
 {
-    auto& src_image_info = static_cast<const VulkanTexture&>(src).vk_image_info();
-    auto& dst_image_info = static_cast<const VulkanTexture&>(dst).vk_image_info();
+    const auto& src_image_info = static_cast<const VulkanTexture&>(src).vk_image_info();
+    const auto& dst_image_info = static_cast<const VulkanTexture&>(dst).vk_image_info();
 
-    VkImageBlit b;
-    b.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    b.srcSubresource.mipLevel = 1;
-    b.srcSubresource.baseArrayLayer = 0;
-    b.srcSubresource.layerCount = 1;
-    b.srcOffsets[0] = { 0, 0, 0 };
-    b.srcOffsets[1] = { (int32_t)src.width(), (int32_t)src.height(), 0 };
+    VkImageBlit blit;
+    blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    blit.srcSubresource.mipLevel = 1;
+    blit.srcSubresource.baseArrayLayer = 0;
+    blit.srcSubresource.layerCount = 1;
+    blit.srcOffsets[0] = { .x = 0, .y = 0, .z = 0 };
+    blit.srcOffsets[1] = { .x = static_cast<int32_t>(src.width()), .y = static_cast<int32_t>(src.height()), .z = 0 };
 
-    b.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    b.dstSubresource.mipLevel = 1;
-    b.dstSubresource.baseArrayLayer = 0;
-    b.dstSubresource.layerCount = 1;
-    b.dstOffsets[0] = { 0, 0, 0 };
-    b.dstOffsets[1] = { (int32_t)dst.width(), (int32_t)dst.height(), 0 };
+    blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    blit.dstSubresource.mipLevel = 1;
+    blit.dstSubresource.baseArrayLayer = 0;
+    blit.dstSubresource.layerCount = 1;
+    blit.dstOffsets[0] = { .x = 0, .y = 0, .z = 0 };
+    blit.dstOffsets[1] = { .x = static_cast<int32_t>(dst.width()), .y = static_cast<int32_t>(dst.height()), .z = 0 };
 
     vkCmdBlitImage(
         _vk_handle,
@@ -121,7 +122,7 @@ void VulkanCommandBuffer::blit(const GPUTexture& src, const GPUTexture& dst)
         dst_image_info.image,
         vulkan_helpers::convert_image_layout(dst.layout()),
         1,
-        &b,
+        &blit,
         VK_FILTER_LINEAR
     );
 }
@@ -135,8 +136,8 @@ void VulkanCommandBuffer::copy(const GPUBuffer& src, const GPUBuffer& dst, const
         .size      = info.size_bytes
     };
 
-    auto& src_buffer_info = static_cast<const VulkanBuffer&>(src).vk_buffer_info();
-    auto& dst_buffer_info = static_cast<const VulkanBuffer&>(dst).vk_buffer_info();
+    const auto& src_buffer_info = static_cast<const VulkanBuffer&>(src).vk_buffer_info();
+    const auto& dst_buffer_info = static_cast<const VulkanBuffer&>(dst).vk_buffer_info();
 
     vkCmdCopyBuffer(_vk_handle, src_buffer_info.buffer, dst_buffer_info.buffer, 1, &copy);
 }
@@ -155,12 +156,12 @@ void VulkanCommandBuffer::copy(const GPUBuffer& src, const GPUTexture& dst, cons
                 .baseArrayLayer = info.base_layer,
                 .layerCount     = info.layer_count
             },
-        .imageOffset            = { info.image_offset_x, info.image_offset_y, info.image_offset_z },
-        .imageExtent            = VkExtent3D{ info.image_width, info.image_height, info.image_depth }
+        .imageOffset            = { .x = info.image_offset_x, .y = info.image_offset_y, .z = info.image_offset_z },
+        .imageExtent            = VkExtent3D{ .width = info.image_width, .height = info.image_height, .depth = info.image_depth }
     };
 
-    auto& buffer_info = static_cast<const VulkanBuffer&>(src).vk_buffer_info();
-    auto& image_info  = static_cast<const VulkanTexture&>(dst).vk_image_info();
+    const auto& buffer_info = static_cast<const VulkanBuffer&>(src).vk_buffer_info();
+    const auto& image_info  = static_cast<const VulkanTexture&>(dst).vk_image_info();
 
     vkCmdCopyBufferToImage(
         _vk_handle,
@@ -174,8 +175,8 @@ void VulkanCommandBuffer::copy(const GPUBuffer& src, const GPUTexture& dst, cons
 
 void VulkanCommandBuffer::copy(const GPUTexture& src, const GPUTexture& dst, const ImageImageCopyInfo& info)
 {
-    auto& src_info = static_cast<const VulkanTexture&>(src).vk_image_info();
-    auto& dst_info = static_cast<const VulkanTexture&>(dst).vk_image_info();
+    const auto& src_info = static_cast<const VulkanTexture&>(src).vk_image_info();
+    const auto& dst_info = static_cast<const VulkanTexture&>(dst).vk_image_info();
     VkImageCopy copy = vulkan_helpers::convert_image_copy(info);
 
     vkCmdCopyImage(
@@ -271,8 +272,11 @@ void VulkanCommandBuffer::transition_image(
             image_memory_barrier.dst_accesses = MemoryAccess::TRANSFER_WRITE; break;
         case ImageLayout::SHADER_READ_ONLY:
             if(image_memory_barrier.src_accesses == 0)
+            {
                 image_memory_barrier.src_accesses= MemoryAccess::HOST_WRITE | MemoryAccess::TRANSFER_WRITE;
-            image_memory_barrier.dst_accesses = MemoryAccess::SHADER_READ; break;
+            }
+            image_memory_barrier.dst_accesses = MemoryAccess::SHADER_READ;
+            break;
         case ImageLayout::PRESENT:
         //case VK_IMAGE_LAYOUT_SHARED_PRESENT_KHR:
             image_memory_barrier.dst_accesses = MemoryAccess::MEMORY_READ; break;
@@ -292,7 +296,7 @@ void VulkanCommandBuffer::reset(void)
 
 void VulkanCommandBuffer::set_viewport(const std::vector<ViewportInfo>& viewports)
 {
-    VkViewport vk_viewports[4];
+    std::array<VkViewport, 4> vk_viewports;
     for(size_t i = 0; i < viewports.size(); ++i)
     {
         vk_viewports[i].x        = viewports[i].x;
@@ -303,12 +307,12 @@ void VulkanCommandBuffer::set_viewport(const std::vector<ViewportInfo>& viewport
         vk_viewports[i].maxDepth = viewports[i].max_depth;
     }
 
-    vkCmdSetViewport(_vk_handle, 0, static_cast<uint32_t>(viewports.size()), &vk_viewports[0]);
+    vkCmdSetViewport(_vk_handle, 0, static_cast<uint32_t>(viewports.size()), vk_viewports.data());
 }
 
 void VulkanCommandBuffer::set_scissor(const std::vector<ViewportInfo>& scissors)
 {
-    VkRect2D vk_scissors[4]{};
+    std::array<VkRect2D, 4> vk_scissors;
     for(size_t i = 0; i < scissors.size(); ++i)
     {
         vk_scissors[i].offset.x      = static_cast<int32_t>(scissors[i].x);
@@ -317,7 +321,7 @@ void VulkanCommandBuffer::set_scissor(const std::vector<ViewportInfo>& scissors)
         vk_scissors[i].extent.height = static_cast<uint32_t>(scissors[i].height);
     }
 
-    vkCmdSetScissor(_vk_handle, 0, static_cast<uint32_t>(scissors.size()), &vk_scissors[0]);
+    vkCmdSetScissor(_vk_handle, 0, static_cast<uint32_t>(scissors.size()), vk_scissors.data());
 }
 
 bool VulkanCommandBuffer::begin(void)
@@ -353,18 +357,18 @@ void VulkanCommandBuffer::end(void)
 
 void VulkanCommandBuffer::begin_render_pass(const RenderPass& render_pass, const PerPassData& per_pass_data) const
 {
-    VkClearValue vk_clear_values[2]{};
+    std::array<VkClearValue, 2> vk_clear_values;
     vk_clear_values[0].color = { { per_pass_data.colour_clear.r, per_pass_data.colour_clear.g, per_pass_data.colour_clear.b, per_pass_data.colour_clear.a } };
-    vk_clear_values[1].depthStencil = { per_pass_data.depth_clear.depth, per_pass_data.depth_clear.stencil };
+    vk_clear_values[1].depthStencil = { .depth = per_pass_data.depth_clear.depth, .stencil = per_pass_data.depth_clear.stencil };
 
     VkRect2D vk_render_area{};
     vk_render_area.extent.width  = per_pass_data.render_area.w;
     vk_render_area.extent.height = per_pass_data.render_area.h;
 
-    VkImageView vk_image_views[rend::constants::max_framebuffer_attachments]{};
+    std::array<VkImageView, rend::constants::max_framebuffer_attachments> vk_image_views;
     for(size_t i = 0; i < per_pass_data.attachments_count; ++i)
     {
-        auto& image_info = static_cast<const VulkanTexture*>(per_pass_data.attachments[i])->vk_image_info();
+        const auto& image_info = static_cast<const VulkanTexture*>(per_pass_data.attachments[i])->vk_image_info();
         vk_image_views[i] = image_info.view;
     }
 
@@ -372,8 +376,8 @@ void VulkanCommandBuffer::begin_render_pass(const RenderPass& render_pass, const
     {
         .sType = VK_STRUCTURE_TYPE_RENDER_PASS_ATTACHMENT_BEGIN_INFO,
         .pNext = nullptr,
-        .attachmentCount = (uint32_t)per_pass_data.attachments_count,
-        .pAttachments = vk_image_views
+        .attachmentCount = static_cast<uint32_t>(per_pass_data.attachments_count),
+        .pAttachments = vk_image_views.data()
     };
 
     // TODO Get clear values from Framebuffer per attachment
@@ -384,7 +388,7 @@ void VulkanCommandBuffer::begin_render_pass(const RenderPass& render_pass, const
     vk_render_pass_begin_info.framebuffer     = static_cast<const VulkanFramebuffer*>(per_pass_data.framebuffer)->vk_handle();
     vk_render_pass_begin_info.renderArea      = vk_render_area;
     vk_render_pass_begin_info.clearValueCount = 2;
-    vk_render_pass_begin_info.pClearValues    = vk_clear_values;
+    vk_render_pass_begin_info.pClearValues    = vk_clear_values.data();
 
     vkCmdBeginRenderPass(_vk_handle, &vk_render_pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
 }
@@ -401,10 +405,11 @@ void VulkanCommandBuffer::next_subpass(void) const
 
 void VulkanCommandBuffer::pipeline_barrier(const PipelineBarrierInfo& info) const
 {
-    VkImageMemoryBarrier vk_image_memory_barriers[8]{};
+    const int C_BARRIERS_MAX = 64;
+    std::array<VkImageMemoryBarrier, C_BARRIERS_MAX> vk_image_memory_barriers;
     for(size_t barrier_idx{ 0 }; barrier_idx < info.image_memory_barrier_count; ++barrier_idx)
     {
-        auto& image_info = static_cast<VulkanTexture*>(info.image_memory_barriers[barrier_idx].image)->vk_image_info();
+        const auto& image_info = static_cast<VulkanTexture*>(info.image_memory_barriers[barrier_idx].image)->vk_image_info();
 
         vk_image_memory_barriers[barrier_idx].sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         vk_image_memory_barriers[barrier_idx].pNext               = nullptr;
@@ -432,6 +437,6 @@ void VulkanCommandBuffer::pipeline_barrier(const PipelineBarrierInfo& info) cons
        VK_DEPENDENCY_BY_REGION_BIT,
        0, nullptr,
        0, nullptr,
-       info.image_memory_barrier_count, vk_image_memory_barriers
+       info.image_memory_barrier_count, vk_image_memory_barriers.data()
     );
 }

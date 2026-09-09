@@ -2,6 +2,7 @@
 #define REND_API_VULKAN_FENCE_H
 
 #include <limits>
+#include <stdint.h>
 #include <string>
 #include <vulkan/vulkan.h>
 

@@ -2,20 +2,18 @@
 #define REND_API_VULKAN_VULKAN_COMMAND_BUFFER_H
 
 #include "rend/core/command_buffer.h"
+#include "rend/core/rend_defs.h"
 
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
+#include <string>
 #include <vulkan/vulkan.h>
 
 namespace rend
 {
 
-class DescriptorSet;
-class Framebuffer;
-class GPUBuffer;
 class GPUTexture;
 struct PerPassData;
-class Pipeline;
-class PipelineLayout;
 class RenderPass;
 
 class VulkanCommandBuffer : public CommandBuffer

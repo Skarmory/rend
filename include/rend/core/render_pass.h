@@ -5,8 +5,9 @@
 #include "rend/core/gpu_resource.h"
 #include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
-#include "rend/core/sub_pass.h"
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,8 +15,6 @@ namespace rend
 {
 
 class CommandBuffer;
-class GPUTexture;
-struct DrawItem;
 struct PerPassData;
 
 struct SubPassDescription
@@ -25,7 +24,7 @@ struct SubPassDescription
     std::vector<uint32_t> input_attachment_infos;
     std::vector<uint32_t> resolve_attachment_infos;
     std::vector<uint32_t> preserve_attachments;
-    uint32_t              depth_stencil_attachment{};
+    std::optional<uint32_t> depth_stencil_attachment{};
 };
 
 struct SubPassDependency
@@ -46,7 +45,7 @@ struct RenderPassInfo
 class REND_API RenderPass : public GPUResource, public RendObject
 {
 public:
-    RenderPass(const std::string& name, const RenderPassInfo& info);
+    RenderPass(const std::string& name, RenderPassInfo info);
     virtual ~RenderPass(void) = default;
     RenderPass(const RenderPass&)            = delete;
     RenderPass(RenderPass&&)                 = delete;

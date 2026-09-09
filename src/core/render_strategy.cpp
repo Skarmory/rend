@@ -1,8 +1,8 @@
 #include "rend/core/render_strategy.h"
 
-#include "rend/core/descriptor_set_layout.h"
 #include "rend/core/pipeline.h"
-#include "rend/core/renderer.h"
+#include "rend/core/shader_set.h"
+#include "rend/core/sub_pass.h"
 
 using namespace rend;
 
@@ -33,6 +33,6 @@ std::vector<DrawPass>& RenderStrategy::get_draw_passes(void)
 const DescriptorSetLayout& RenderStrategy::get_descriptor_set_layout(DescriptorUpdateRate update_rate)
 {
     auto& pipeline = _draw_passes[0].get_subpasses()[0].get_pipeline();
-    auto& descriptor_set_layout = pipeline.get_shader_set().get_descriptor_set_layout(update_rate);
+    const auto& descriptor_set_layout = pipeline.get_shader_set().get_descriptor_set_layout(update_rate);
     return descriptor_set_layout;
 }

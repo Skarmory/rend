@@ -6,6 +6,7 @@
 #include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
+#include <cstddef>
 #include <string>
 
 namespace rend

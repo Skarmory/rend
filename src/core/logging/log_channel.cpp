@@ -2,11 +2,13 @@
 
 #include "rend/core/logging/log_file.h"
 
+#include <utility>
+
 using namespace rend::core::logging;
 
-LogChannel::LogChannel(const std::string& channel_name)
+LogChannel::LogChannel(std::string channel_name)
     :
-        _channel_name(channel_name)
+        _channel_name(std::move(channel_name))
 {
 }
 

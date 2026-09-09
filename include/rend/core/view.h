@@ -6,6 +6,7 @@
 #include "rend/core/gpu_resource.h"
 #include "rend/core/rend_object.h"
 
+#include <string>
 #include <vector>
 
 namespace rend
@@ -23,7 +24,7 @@ struct ViewInfo
 class REND_API View : public GPUResource, public RendObject
 {
     public:
-        View(const std::string& name, const ViewInfo& info);
+        View(const std::string& name, ViewInfo info);
         virtual ~View(void) = default;
 
         ViewInfo& get_view_info(void);

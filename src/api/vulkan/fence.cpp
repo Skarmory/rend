@@ -6,6 +6,8 @@
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_manager.h"
 
+#include <vector>
+
 using namespace rend;
 
 Fence::Fence(const std::string& name, bool start_signalled, VulkanDeviceContext& ctx)
@@ -18,8 +20,8 @@ Fence::Fence(const std::string& name, bool start_signalled, VulkanDeviceContext&
     _vk_fence = _ctx->create_fence(create_info);
 
 #if DEBUG
-    core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "FENCE | Creating fence (" + name + ") with params: { start signalled: " + std::to_string(start_signalled) + " }");
-    _ctx->set_debug_name(name, VK_OBJECT_TYPE_FENCE, (uint64_t)_vk_fence);
+    core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "FENCE | Creating fence (" + name + ") with params: { start signalled: " + std::to_string(static_cast<int>(start_signalled)) + " }");
+    _ctx->set_debug_name(name, VK_OBJECT_TYPE_FENCE, reinterpret_cast<uint64_t>(_vk_fence));
 #endif
 }
 

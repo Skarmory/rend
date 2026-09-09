@@ -1,27 +1,31 @@
 #include "rend/core/renderer.h"
 
 #include "rend/api/vulkan/vulkan_renderer.h"
-#include "rend/core/descriptor_set_layout.h"
+
+#include "rend/core/containers/data_array_iterator.h"
 #include "rend/core/descriptor_update_rate.h"
 #include "rend/core/draw_item.h"
-#include "rend/core/gpu_buffer.h"
 #include "rend/core/material.h"
 #include "rend/core/mesh.h"
 #include "rend/core/pipeline_layout.h"
-#include "rend/core/presentation_mode.h"
 #include "rend/core/rend.h"
 #include "rend/core/rend_object.h"
 #include "rend/core/render_strategy.h"
 #include "rend/core/shader_set.h"
 #include "rend/core/view.h"
-#include "rend/core/window.h"
 
 #include <array>
 #include <cassert>
+#include <cstddef>
 #include <functional>
 #include <string>
 
 using namespace rend;
+
+namespace rend
+{
+    class DescriptorSetLayout;
+}
 
 Renderer* Renderer::_renderer =  nullptr;
 
@@ -61,7 +65,7 @@ void Renderer::add_draw_item(const DrawItem& item)
     _draw_items.push_back(item);
 }
 
-void Renderer::add_pre_render_task(std::function<void(void)> func)
+void Renderer::add_pre_render_task(const std::function<void(void)>& func)
 {
     _pre_render_queue.push(func);
 }
@@ -134,7 +138,7 @@ RenderStrategy* Renderer::create_render_strategy(const std::string& name, const 
 
 ShaderSet* Renderer::create_shader_set(const std::string& name, const ShaderSetInfo& info)
 {
-    std::array<DescriptorSetLayout*, (int)DescriptorUpdateRate::Count> layouts{};
+    std::array<DescriptorSetLayout*, static_cast<int>(DescriptorUpdateRate::Count)> layouts{};
     for(size_t i = 0; i < info.layouts.size(); ++i)
     {
         auto* layout = info.layouts[i];

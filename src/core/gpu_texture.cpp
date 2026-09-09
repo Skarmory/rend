@@ -3,6 +3,8 @@
 #include "rend/core/renderer.h"
 
 #include <cassert>
+#include <cstdlib>
+#include <cstring>
 
 using namespace rend;
 
@@ -11,7 +13,7 @@ GPUTexture::GPUTexture(const std::string& name, const TextureInfo& info)
       GPUResource(name),
       _info(info)
 {
-    _data = (char*)malloc(bytes());
+    _data = static_cast<char*>(malloc(bytes()));
 }
 
 GPUTexture::~GPUTexture(void)
@@ -92,6 +94,6 @@ void GPUTexture::store_data(char* data, size_t size_bytes)
 
 void GPUTexture::load_to_gpu(void)
 {
-    auto& rr = rend::Renderer::get_instance();
-    rr.load_texture(*this);
+    auto& renderer = rend::Renderer::get_instance();
+    renderer.load_texture(*this);
 }

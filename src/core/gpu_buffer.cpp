@@ -6,6 +6,8 @@
 #include "rend/core/logging/log_manager.h"
 
 #include <cassert>
+#include <cstdlib>
+#include <cstring>
 
 using namespace rend;
 
@@ -14,7 +16,7 @@ GPUBuffer::GPUBuffer(const std::string& name, const BufferInfo& info)
         GPUResource(name),
         _buffer_info(info)
 {
-    _data = (char*)malloc(info.element_count * info.element_size);
+    _data = static_cast<char*>(malloc(info.element_count * info.element_size));
 
 #ifdef DEBUG
     core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "BUFFER | Create buffer with params: " + rend::core::logging::to_string(_buffer_info));
@@ -59,6 +61,6 @@ void GPUBuffer::store_data(char* data, size_t size_bytes)
 
 void GPUBuffer::load_to_gpu(void)
 {
-    auto& rr = Renderer::get_instance();
-    rr.load_buffer(*this);
+    auto& renderer = Renderer::get_instance();
+    renderer.load_buffer(*this);
 }

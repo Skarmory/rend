@@ -7,11 +7,11 @@ using namespace rend;
 
 GPUTexture* FrameData::find_render_target(const std::string& name) const
 {
-    for(auto& rt : render_targets)
+    for(const auto& render_target : render_targets)
     {
-        if(rt->name() == name)
+        if(render_target->name() == name)
         {
-            return rt;
+            return render_target;
         }
     }
 
@@ -20,7 +20,7 @@ GPUTexture* FrameData::find_render_target(const std::string& name) const
 
 Framebuffer* FrameData::find_framebuffer(const std::string& name) const
 {
-    for(auto& framebuffer : framebuffers)
+    for(const auto& framebuffer : framebuffers)
     {
         if(framebuffer->name() == name)
         {

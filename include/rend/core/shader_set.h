@@ -3,8 +3,6 @@
 
 #include "rend/rend_api.h"
 #include "rend/core/descriptor_update_rate.h"
-#include "rend/core/descriptor_set_binding.h"
-#include "rend/core/descriptor_set_layout_binding.h"
 #include "rend/core/rend_defs.h"
 #include "rend/core/gpu_resource.h"
 #include "rend/core/rend_object.h"
@@ -32,8 +30,8 @@ struct ShaderSetInfo
 class REND_API ShaderSet : public GPUResource, public RendObject
 {
 public:
-    ShaderSet(const std::string& name, const ShaderSetInfo& info, PipelineLayout* layout);
-    ~ShaderSet(void);
+    ShaderSet(const std::string& name, ShaderSetInfo info, PipelineLayout* layout);
+    ~ShaderSet(void) = default;
 
     [[nodiscard]] const Shader* get_shader(ShaderIndex index) const;
     [[nodiscard]] const PipelineLayout& get_pipeline_layout(void) const;

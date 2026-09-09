@@ -1,9 +1,10 @@
 #ifndef REND_VULKAN_HELPER_FUNCS_H
 #define REND_VULKAN_HELPER_FUNCS_H
 
-#include <vulkan/vulkan.h>
-
 #include "rend/core/rend_defs.h"
+
+#include <stdint.h>
+#include <vulkan/vulkan.h>
 
 namespace rend
 {

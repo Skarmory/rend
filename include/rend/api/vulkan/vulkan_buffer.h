@@ -4,10 +4,10 @@
 #include "rend/api/vulkan/vulkan_buffer_info.h"
 #include "rend/core/gpu_buffer.h"
 
+#include <string>
+
 namespace rend
 {
-
-struct VulkanBufferInfo;
 
 class VulkanBuffer : public GPUBuffer
 {

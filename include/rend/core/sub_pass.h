@@ -3,19 +3,15 @@
 
 #include "rend/rend_api.h"
 #include "rend/core/gpu_resource.h"
-#include "rend/core/rend_defs.h"
-#include "rend/core/rend_object.h"
 
+#include <cstdint>
 #include <string>
-#include <vector>
 
 namespace rend
 {
 
 class CommandBuffer;
 class Pipeline;
-class RenderPass;
-class ShaderSet;
 
 struct SubPassInfo
 {
@@ -33,7 +29,7 @@ class REND_API SubPass : public GPUResource//, public RendObject
         SubPass(const std::string& name, const SubPassInfo& info);
         ~SubPass(void) = default;
 
-        [[nodiscard]] Pipeline&  get_pipeline(void);
+        [[nodiscard]] Pipeline& get_pipeline(void) const;
         //[[nodiscard]] const ShaderSet& get_shader_set(void) const;
         uint32_t   get_index(void) const;
 

@@ -1,10 +1,12 @@
 #include "rend/core/window_base.h"
 
+#include <cstdio>
+
 using namespace rend;
 
 void WindowBase::set_title(const char* title)
 {
-    snprintf(_title, C_TITLE_LENGTH_MAX, title);
+    snprintf(_title, C_TITLE_LENGTH_MAX, "%s", title);
 }
 
 uint32_t WindowBase::width(void) const

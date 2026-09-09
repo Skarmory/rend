@@ -2,7 +2,6 @@
 #define REND_REND_H
 
 #include "rend/rend_api.h"
-#include "rend/api/vulkan/device_features.h"
 
 #include <cstdint>
 #include <vector>
@@ -11,7 +10,7 @@
 namespace rend
 {
 
-class Window;
+enum class DeviceFeature : uint32_t;
 
 enum class API
 {

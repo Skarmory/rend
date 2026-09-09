@@ -3,18 +3,24 @@
 
 #include <string>
 
-#include "rend/core/rend_defs.h"
+#include <cstdint>
 
 namespace rend
 {
 
 struct AttachmentInfo;
 struct BufferInfo;
+struct DepthStencilClear;
 struct FramebufferInfo;
 struct PerPassData;
+struct RenderArea;
 struct RenderPassInfo;
+struct RGBA;
 struct SubPassDescription;
 struct TextureInfo;
+
+enum class BufferUsage : uint32_t;
+enum class PipelineBindPoint;
 
 }
 
