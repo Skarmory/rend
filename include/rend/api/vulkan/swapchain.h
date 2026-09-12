@@ -15,9 +15,9 @@
 namespace rend
 {
 
-class SwapchainAcquire;
 class VulkanDeviceContext;
 enum class QueueType;
+struct SwapchainAcquire;
 
 class Swapchain
 {

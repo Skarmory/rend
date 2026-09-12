@@ -5,6 +5,8 @@ project(rend
 	LANGUAGES CXX
 )
 
+set(CMAKE_DEBUG_POSTFIX "-d")
+
 option(REND_ENABLE_CLANG_TIDY "Run clang-tidy" OFF)
 option(REND_ENABLE_IWYU "Run include-what-you-use" OFF)
 option(REND_ENABLE_SANITIZERS "Enable ASan/UBSan" OFF)
