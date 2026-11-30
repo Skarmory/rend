@@ -60,6 +60,7 @@ public:
     virtual void set_scissors(const std::vector<ViewportInfo>& scissors) = 0;
     virtual void begin_render(const PerPassData& per_pass_data) = 0;
     virtual void end_render(void) = 0;
+    virtual void transition_image(GPUTexture& texture, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout new_layout) const = 0;
 
 protected:
     const Pipeline* m_bound_pipeline{ nullptr };

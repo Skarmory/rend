@@ -58,6 +58,7 @@ namespace rend
 
     private:
         PerPassData _construct_per_pass_data(void) const;
+        void _transition_attachments(CommandBuffer& cmd) const;
 
     private:
         std::string m_name;
