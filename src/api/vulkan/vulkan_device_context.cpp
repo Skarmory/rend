@@ -495,12 +495,24 @@ VkPipelineLayout VulkanDeviceContext::create_pipeline_layout(const PipelineLayou
 
 VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
 {
-    VkGraphicsPipelineCreateInfo pipeline_create_info = vulkan_helpers::gen_graphics_pipeline_create_info();
-    pipeline_create_info.layout             = static_cast<const VulkanPipelineLayout&>(info.shader_set->get_pipeline_layout()).vk_handle();
-    pipeline_create_info.renderPass         = static_cast<VulkanRenderPass*>(info.render_pass)->vk_handle();
-    pipeline_create_info.subpass            = info.subpass;
-    pipeline_create_info.basePipelineHandle = VK_NULL_HANDLE;
-    pipeline_create_info.basePipelineIndex  = 0;
+    std::array<VkFormat, rend::constants::max_framebuffer_attachments> vk_colour_formats{};
+
+    vulkan_helpers::convert_formats(info.colour_attachment_formats, vk_colour_formats);
+
+    VkPipelineRenderingCreateInfo rendering_create_info =
+    {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+        .pNext = nullptr,
+        .colorAttachmentCount = info.colour_attachment_formats_count,
+        .pColorAttachmentFormats = vk_colour_formats.data(),
+        .depthAttachmentFormat = vulkan_helpers::convert_format(info.depth_format),
+        .stencilAttachmentFormat = vulkan_helpers::convert_format(info.stencil_format)
+    };
+
+    VkGraphicsPipelineCreateInfo pipeline_create_info = vulkan_helpers::gen_graphics_pipeline_create_info(
+            rendering_create_info,
+            static_cast<const VulkanPipelineLayout&>(info.shader_set->get_pipeline_layout()).vk_handle()
+        );
 
     // Shader stages
     std::array<VkPipelineShaderStageCreateInfo, SHADER_STAGE_COUNT> shader_create_infos{};
@@ -561,10 +573,13 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
     pipeline_create_info.pColorBlendState = &colour_blend_state_create_info;
 
     // Dynamic states 
-    create_info_idx = 0;
-    std::array<VkDynamicState, constants::max_dynamic_states> vk_dynamic_states{};
-    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::VIEWPORT, vk_dynamic_states, create_info_idx);
-    ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::SCISSOR, vk_dynamic_states, create_info_idx);
+    create_info_idx = 2;
+    std::array<VkDynamicState, constants::max_dynamic_states> vk_dynamic_states = 
+    {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR
+    };
+
     ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::LINE_WIDTH, vk_dynamic_states, create_info_idx);
     ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::DEPTH_BIAS, vk_dynamic_states, create_info_idx);
     ::check_and_set_dynamic_state(info.dynamic_states, DynamicState::BLEND_CONSTANTS, vk_dynamic_states, create_info_idx);
@@ -621,35 +636,9 @@ VkPipeline VulkanDeviceContext::create_pipeline(const PipelineInfo& info)
     std::array<VkViewport, rend::constants::max_viewports> vk_viewports{};
     std::array<VkRect2D, rend::constants::max_scissors> vk_scissors{};
 
-    if((info.dynamic_states & DynamicState::VIEWPORT) == DynamicState::NONE)
-    {
-        for(size_t i{ 0 }; i < info.viewport_info_count; ++i)
-        {
-            vk_viewports[i].x         = info.viewport_info[i].x;
-            vk_viewports[i].y         = info.viewport_info[i].y;
-            vk_viewports[i].width     = info.viewport_info[i].width;
-            vk_viewports[i].height    = info.viewport_info[i].height;
-            vk_viewports[i].minDepth = info.viewport_info[i].min_depth;
-            vk_viewports[i].maxDepth = info.viewport_info[i].max_depth;
-        }
-    }
-
-    if((info.dynamic_states & DynamicState::SCISSOR) == DynamicState::NONE)
-    {
-        for(size_t i{ 0 }; i < info.scissor_info_count; ++i)
-        {
-            vk_scissors[i].offset.x         = static_cast<int32_t>(info.scissor_info[i].x);
-            vk_scissors[i].offset.y         = static_cast<int32_t>(info.scissor_info[i].y);
-            vk_scissors[i].extent.width     = static_cast<uint32_t>(info.scissor_info[i].width);
-            vk_scissors[i].extent.height    = static_cast<uint32_t>(info.scissor_info[i].height);
-        }
-    }
-
     VkPipelineViewportStateCreateInfo viewport_state_create_info = vulkan_helpers::gen_viewport_state_create_info();
-    viewport_state_create_info.viewportCount = info.viewport_info_count;
-    viewport_state_create_info.pViewports    = vk_viewports.data();
-    viewport_state_create_info.scissorCount  = info.scissor_info_count;
-    viewport_state_create_info.pScissors     = vk_scissors.data();
+    viewport_state_create_info.viewportCount = 1; //info.viewport_info_count;
+    viewport_state_create_info.scissorCount  = 1; //info.scissor_info_count;
 
     pipeline_create_info.pViewportState = &viewport_state_create_info;
 

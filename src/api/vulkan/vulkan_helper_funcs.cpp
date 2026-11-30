@@ -3,11 +3,13 @@
 #include "rend/api/vulkan/swapchain.h"
 #include "rend/api/vulkan/vulkan_renderer.h"
 #include "rend/core/renderer.h"
+#include "rend/core/draw_item.h"
 
 #include <algorithm>
 #include <array>
 #include <cassert>
 #include <iostream>
+#include <span>
 
 using namespace rend;
 
@@ -555,6 +557,16 @@ Format vulkan_helpers::convert_format(VkFormat format)
     return Format::R8G8B8A8;
 }
 
+void vulkan_helpers::convert_formats(std::span<const Format> in_rend, std::span<VkFormat> out_vk)
+{
+    assert(out_vk.size() >= in_rend.size());
+
+    for (int i = 0; i < in_rend.size(); ++i)
+    {
+        out_vk[i] = vulkan_helpers::convert_format(in_rend[i]);
+    }
+}
+
 VkBufferUsageFlags vulkan_helpers::convert_buffer_usage_flags(BufferUsage usage)
 {
     VkImageUsageFlags ret{ 0 };
@@ -1021,13 +1033,20 @@ VkPipelineDynamicStateCreateInfo vulkan_helpers::gen_dynamic_state_create_info(v
     return info;
 }
 
-VkGraphicsPipelineCreateInfo vulkan_helpers::gen_graphics_pipeline_create_info(void)
+VkGraphicsPipelineCreateInfo vulkan_helpers::gen_graphics_pipeline_create_info(
+    const VkPipelineRenderingCreateInfo& rendering_create_info,
+    VkPipelineLayout vk_pipeline_layout)
 {
     VkGraphicsPipelineCreateInfo info =
     {
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = 0
+        .pNext = &rendering_create_info,
+        .flags = 0,
+        .layout = vk_pipeline_layout,
+        .renderPass = VK_NULL_HANDLE,
+        .subpass = 0,
+        .basePipelineHandle = VK_NULL_HANDLE,
+        .basePipelineIndex  = 0
     };
 
     return info;

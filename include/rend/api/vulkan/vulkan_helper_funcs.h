@@ -3,11 +3,14 @@
 
 #include "rend/core/rend_defs.h"
 
-#include <stdint.h>
+#include <cstdint>
+#include <span>
 #include <vulkan/vulkan.h>
 
 namespace rend
 {
+
+struct Attachment;
 
 namespace vulkan_helpers
 {
@@ -50,6 +53,7 @@ VkVertexInputBindingDescription convert_vertex_binding_info(const VertexBindingI
 ImageLayout             convert_image_layout(VkImageLayout layout);
 uint32_t                convert_sample_count(VkSampleCountFlagBits samples);
 Format                  convert_format(VkFormat format);
+void                    convert_formats(std::span<const Format> in_rend, std::span<VkFormat> out_vk);
 
 VkMemoryAllocateInfo                   gen_memory_allocate_info(void);
 VkSamplerCreateInfo                    gen_sampler_create_info(void);
@@ -73,7 +77,7 @@ VkPipelineMultisampleStateCreateInfo   gen_multisample_state_create_info(void);
 VkPipelineDepthStencilStateCreateInfo  gen_depth_stencil_state_create_info(void);
 VkPipelineColorBlendStateCreateInfo    gen_colour_blend_state_create_info(void);
 VkPipelineDynamicStateCreateInfo       gen_dynamic_state_create_info(void);
-VkGraphicsPipelineCreateInfo           gen_graphics_pipeline_create_info(void);
+VkGraphicsPipelineCreateInfo           gen_graphics_pipeline_create_info(const VkPipelineRenderingCreateInfo& rendering_create_info, VkPipelineLayout vk_pipeline_layout);
 VkCommandPoolCreateInfo                gen_command_pool_create_info(void);
 VkEventCreateInfo                      gen_event_create_info(void);
 VkFenceCreateInfo                      gen_fence_create_info(void);
