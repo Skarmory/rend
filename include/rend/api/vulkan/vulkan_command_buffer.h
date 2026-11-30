@@ -37,8 +37,10 @@ public:
     void draw(uint32_t vertex_count, uint32_t instance_count, uint32_t first_vertex, uint32_t first_instance) override;
     void draw_indexed(uint32_t index_count, uint32_t instance_count, uint32_t first_index, int32_t vertex_offset, uint32_t first_instance) override;
     void push_constant(const PipelineLayout& layout, ShaderStages stages, uint32_t offset, size_t size, const void* data) override;
-    void set_viewport(const std::vector<ViewportInfo>& viewports) override;
-    void set_scissor(const std::vector<ViewportInfo>& scissors) override;
+    void set_viewport(const ViewportInfo& viewport) override;
+    void set_viewports(const std::vector<ViewportInfo>& viewports) override;
+    void set_scissor(const ViewportInfo& scissor) override;
+    void set_scissors(const std::vector<ViewportInfo>& scissors) override;
 
     // Vulkan-specific
     VkCommandBuffer vk_handle(void) const;

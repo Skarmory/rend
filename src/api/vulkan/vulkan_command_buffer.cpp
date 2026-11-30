@@ -294,9 +294,24 @@ void VulkanCommandBuffer::reset(void)
     _state = CommandBufferState::INITIAL;
 }
 
-void VulkanCommandBuffer::set_viewport(const std::vector<ViewportInfo>& viewports)
+void VulkanCommandBuffer::set_viewport(const ViewportInfo& viewport)
 {
-    std::array<VkViewport, 4> vk_viewports;
+    VkViewport vk_viewport =
+    {
+        .x = viewport.x,
+        .y = viewport.y,
+        .width = viewport.width,
+        .height = viewport.height,
+        .minDepth = viewport.min_depth,
+        .maxDepth = viewport.max_depth
+    };
+
+    vkCmdSetViewport(_vk_handle, 0, 1, &vk_viewport);
+}
+
+void VulkanCommandBuffer::set_viewports(const std::vector<ViewportInfo>& viewports)
+{
+    std::array<VkViewport, 4> vk_viewports{};
     for(size_t i = 0; i < viewports.size(); ++i)
     {
         vk_viewports[i].x        = viewports[i].x;
@@ -310,9 +325,20 @@ void VulkanCommandBuffer::set_viewport(const std::vector<ViewportInfo>& viewport
     vkCmdSetViewport(_vk_handle, 0, static_cast<uint32_t>(viewports.size()), vk_viewports.data());
 }
 
-void VulkanCommandBuffer::set_scissor(const std::vector<ViewportInfo>& scissors)
+void VulkanCommandBuffer::set_scissor(const ViewportInfo& scissor)
 {
-    std::array<VkRect2D, 4> vk_scissors;
+    VkRect2D vk_scissor =
+    {
+        .offset = { static_cast<int32_t>(scissor.x), static_cast<int32_t>(scissor.y) },
+        .extent = { static_cast<uint32_t>(scissor.width), static_cast<uint32_t>(scissor.height) }
+    };
+
+    vkCmdSetScissor(_vk_handle, 0, 1, &vk_scissor);
+}
+
+void VulkanCommandBuffer::set_scissors(const std::vector<ViewportInfo>& scissors)
+{
+    std::array<VkRect2D, 4> vk_scissors{};
     for(size_t i = 0; i < scissors.size(); ++i)
     {
         vk_scissors[i].offset.x      = static_cast<int32_t>(scissors[i].x);

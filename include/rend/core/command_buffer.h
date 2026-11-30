@@ -50,8 +50,10 @@ public:
     virtual void draw(uint32_t vertex_count, uint32_t instance_count, uint32_t first_vertex, uint32_t first_instance) = 0;
     virtual void draw_indexed(uint32_t index_count, uint32_t instance_count, uint32_t first_index, int32_t vertex_offset, uint32_t first_instance) = 0;
     virtual void push_constant(const PipelineLayout& layout, ShaderStages stages, uint32_t offset, size_t size, const void* data) = 0;
-    virtual void set_viewport(const std::vector<ViewportInfo>& viewports) = 0;
-    virtual void set_scissor(const std::vector<ViewportInfo>& scissors) = 0;
+    virtual void set_viewport(const ViewportInfo& viewport) = 0;
+    virtual void set_viewports(const std::vector<ViewportInfo>& viewports) = 0;
+    virtual void set_scissor(const ViewportInfo& scissor) = 0;
+    virtual void set_scissors(const std::vector<ViewportInfo>& scissors) = 0;
 };
 
 }
