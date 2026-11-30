@@ -463,10 +463,16 @@ VkPipelineLayout VulkanDeviceContext::create_pipeline_layout(const PipelineLayou
 
     assert(info.descriptor_set_layouts.size() == vk_descriptor_set_layouts.size());
 
-    //for(auto* desc_set_layout : info.descriptor_set_layouts)
+    uint32_t descriptor_set_count = 0;
     for(int idx = 0; idx < static_cast<int>(DescriptorUpdateRate::Count); ++idx)
     {
-        vk_descriptor_set_layouts[idx] = static_cast<VulkanDescriptorSetLayout*>(info.descriptor_set_layouts[idx])->vk_handle();
+        if (info.descriptor_set_layouts[idx] == nullptr)
+        {
+            continue;
+        }
+
+        vk_descriptor_set_layouts[descriptor_set_count] = static_cast<VulkanDescriptorSetLayout*>(info.descriptor_set_layouts[idx])->vk_handle();
+        ++descriptor_set_count;
     }
 
     std::vector<VkPushConstantRange> vk_push_constant_ranges;
@@ -478,7 +484,7 @@ VkPipelineLayout VulkanDeviceContext::create_pipeline_layout(const PipelineLayou
     }
 
     VkPipelineLayoutCreateInfo pipeline_layout_create_info = vulkan_helpers::gen_pipeline_layout_create_info();
-    pipeline_layout_create_info.setLayoutCount             = static_cast<uint32_t>(vk_descriptor_set_layouts.size());
+    pipeline_layout_create_info.setLayoutCount             = descriptor_set_count;
     pipeline_layout_create_info.pSetLayouts                = vk_descriptor_set_layouts.data();
     pipeline_layout_create_info.pushConstantRangeCount     = static_cast<uint32_t>(vk_push_constant_ranges.size());
     pipeline_layout_create_info.pPushConstantRanges        = vk_push_constant_ranges.data();
