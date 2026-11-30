@@ -1,71 +1,70 @@
 #ifndef REND_CORE_RENDER_PASS_H
 #define REND_CORE_RENDER_PASS_H
 
-#include "rend/rend_api.h"
-#include "rend/core/gpu_resource.h"
-#include "rend/core/rend_defs.h"
-#include "rend/core/rend_object.h"
+#pragma once
 
+#include "rend_constants.h"
+#include "rend_object.h"
+#include "descriptor_set_binding.h"
+#include "draw_item.h"
+
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rend
 {
+    class CommandBuffer;
+    class DescriptorSetLayout;
+    class DrawPass;
 
-class CommandBuffer;
-struct PerPassData;
+    struct RenderPassInfo
+    {
+        std::array<AttachmentInfo, constants::max_framebuffer_attachments> colour_attachment_info{};
+        std::optional<AttachmentInfo> depth_attachment_info;
+        DescriptorSetLayout* descriptor_set_layout{ nullptr };
+        std::array<DescriptorSetBinding, constants::max_descriptor_set_bindings> descriptors{};
+        uint32_t colour_attachment_info_count{ 0 };
+        uint32_t descriptors_count{ 0 };
+    };
 
-struct SubPassDescription
-{
-    PipelineBindPoint bind_point{ PipelineBindPoint::GRAPHICS };
-    std::vector<uint32_t> colour_attachment_infos;
-    std::vector<uint32_t> input_attachment_infos;
-    std::vector<uint32_t> resolve_attachment_infos;
-    std::vector<uint32_t> preserve_attachments;
-    std::optional<uint32_t> depth_stencil_attachment{};
-};
+    struct DrawQueueItem
+    {
+        const DrawItem draw_item;
+        const DrawPass* draw_pass;
+    };
 
-struct SubPassDependency
-{
-    uint32_t        src_subpass{ 0 };
-    uint32_t        dst_subpass{ 0 };
-    Synchronisation src_sync{};
-    Synchronisation dst_sync{};
-};
+    // A single pass in the Render Graph.
+    class RenderPass final : public RendObject
+    {
+    public:
+        RenderPass(const std::string& name, RenderPassInfo info);
+        ~RenderPass(void) = default;
 
-struct RenderPassInfo
-{
-    std::vector<AttachmentInfo>     attachment_infos;
-    std::vector<SubPassDescription> subpasses;
-    std::vector<SubPassDependency>  subpass_dependencies;
-};
+        RenderPass(const RenderPass&) = delete;
+        RenderPass(RenderPass&&) = delete;
 
-class REND_API RenderPass : public GPUResource, public RendObject
-{
-public:
-    RenderPass(const std::string& name, RenderPassInfo info);
-    virtual ~RenderPass(void) = default;
-    RenderPass(const RenderPass&)            = delete;
-    RenderPass(RenderPass&&)                 = delete;
-    RenderPass& operator=(const RenderPass&) = delete;
-    RenderPass& operator=(RenderPass&&)      = delete;
+        RenderPass& operator=(const RenderPass&) = delete;
+        RenderPass& operator=(RenderPass&&) = delete;
 
-    const RenderPassInfo& get_info(void) const;
-    bool has_depth_target(void) const;
-    uint32_t colour_targets_count(void) const;
+        std::string_view get_name(void) const;
 
-    virtual void begin(CommandBuffer& command_buffer, const PerPassData& per_pass);
-    virtual void next_subpass(CommandBuffer& command_buffer);
-    virtual void end(CommandBuffer& command_buffer);
+        void add_draw_item(const DrawItem& draw_item, const DrawPass& draw_pass);
+        void on_frame_begin(void);
+        void execute(CommandBuffer& cmd) const;
 
-private:
-    RenderPassInfo _info{};
-    bool _has_depth_target{ false };
-    uint32_t _colour_targets_count{ 0 };
-};
+    private:
+        PerPassData _construct_per_pass_data(void) const;
 
+    private:
+        std::string m_name;
+        RenderPassInfo m_info{};
+        DescriptorSet* m_descriptor_set{ nullptr };
+        std::vector<DrawQueueItem> m_draw_items;
+    };
 }
 
 #endif

@@ -1,59 +1,152 @@
 #include "rend/core/render_pass.h"
 
-#include "rend/core/rend_utils.h"
-#include "rend/core/logging/log_defs.h"
-#include "rend/core/logging/log_helper_funcs.h"
-#include "rend/core/logging/log_manager.h"
+#include "rend/core/descriptor_set.h"
+#include "rend/core/draw_pass.h"
+#include "rend/core/renderer.h"
+#include "rend/core/gpu_buffer.h"
+#include "rend/core/gpu_texture.h"
+#include "rend/core/command_buffer.h"
 
-#include <utility>
+#include <cassert>
+#include <sstream>
 
 using namespace rend;
 
 RenderPass::RenderPass(const std::string& name, RenderPassInfo info)
     :
-        GPUResource(name),
-        _info(std::move(info))
+        m_name(name),
+        m_info(std::move(info))
 {
-#ifdef DEBUG
-    core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "RENDER PASS | Created render pass with params: " + rend::core::logging::to_string(_info));
-#endif
+    assert(m_info.descriptor_set_layout != nullptr);
 
-    for(auto& attachment_info : _info.attachment_infos)
+    auto& renderer = Renderer::get_instance();
+
+    m_draw_items.reserve(128);
+
+    std::stringstream sstream;
+    sstream << m_name << " descriptor set";
+
+    m_descriptor_set = renderer.create_descriptor_set(sstream.str(), *m_info.descriptor_set_layout);
+    for (int i = 0; i < m_info.descriptors_count; ++i)
     {
-        if(is_depth_format(attachment_info.format))
+        m_descriptor_set->bind_resource(m_info.descriptors[i]);
+    }
+
+    m_descriptor_set->write_bindings();
+}
+
+std::string_view RenderPass::get_name(void) const
+{
+    return m_name;
+}
+
+void RenderPass::add_draw_item(const DrawItem& draw_item, const DrawPass& draw_pass)
+{
+    m_draw_items.emplace_back(draw_item, &draw_pass);
+}
+
+void RenderPass::on_frame_begin(void)
+{
+    m_draw_items.clear();
+}
+
+void RenderPass::execute(CommandBuffer& cmd) const
+{
+    auto pass_data = _construct_per_pass_data();
+    cmd.begin_render(pass_data);
+
+    for (auto& queued_item : m_draw_items)
+    {
+        cmd.bind_pipeline(PipelineBindPoint::GRAPHICS, queued_item.draw_pass->get_pipeline());
+
+        ViewportInfo viewport =
         {
-            _has_depth_target = true;
+            .x = 0,
+            .y = 0,
+            .width = static_cast<float>(pass_data.render_area.w),
+            .height = static_cast<float>(pass_data.render_area.h),
+            .min_depth = 0.0f,
+            .max_depth = 1.0f
+        };
+
+        cmd.set_viewport(viewport);
+        cmd.set_scissor(viewport);
+
+        // Bind the descriptors
+        // TODO: Provide these to the render pass, view from camera and lights from scene light resolution.
+        auto& material_set = queued_item.draw_item.material->get_descriptor_set();
+        auto& view_set = queued_item.draw_item.view->get_descriptor_set();
+        auto& pipeline_layout = queued_item.draw_pass->get_shader_set().get_pipeline_layout();
+        cmd.bind_descriptor_set(PipelineBindPoint::GRAPHICS, pipeline_layout, view_set);
+        cmd.bind_descriptor_set(PipelineBindPoint::GRAPHICS, pipeline_layout, *m_descriptor_set);
+        cmd.bind_descriptor_set(PipelineBindPoint::GRAPHICS, pipeline_layout, material_set);
+
+        auto* draw_item = &queued_item.draw_item;
+        cmd.push_constant(pipeline_layout, draw_item->per_draw_data.stages, 0, draw_item->per_draw_data.bytes, draw_item->per_draw_data.data);
+
+        auto* mesh = draw_item->mesh;
+        auto* vertex_buffer = mesh->get_vertex_buffer();
+        auto* index_buffer = mesh->get_index_buffer();
+
+        cmd.bind_vertex_buffer(*vertex_buffer);
+
+        if (index_buffer != nullptr)
+        {
+            cmd.bind_index_buffer(*index_buffer);
+            cmd.draw_indexed(index_buffer->elements_count(), 1, 0, 0, 0);
         }
         else
         {
-            ++_colour_targets_count;
+            cmd.draw(vertex_buffer->elements_count(), 1, 0, 0);
         }
     }
+
+    cmd.end_render();
 }
 
-const RenderPassInfo& RenderPass::get_info(void) const
+PerPassData RenderPass::_construct_per_pass_data() const
 {
-    return _info;
-}
+    auto& renderer = Renderer::get_instance();
 
-bool RenderPass::has_depth_target(void) const
-{
-    return _has_depth_target;
-}
+    PerPassData per_pass_data =
+    {
+        .colour_attachment_count = m_info.colour_attachment_info_count
+    };
 
-uint32_t RenderPass::colour_targets_count(void) const
-{
-    return _colour_targets_count;
-}
+    GPUTexture* texture = nullptr;
+    for (int colour_target_idx = 0; colour_target_idx < m_info.colour_attachment_info_count; ++colour_target_idx)
+    {
+        auto& attachment_info = m_info.colour_attachment_info[colour_target_idx];
+        texture = renderer.get_texture(attachment_info.name);
 
-void RenderPass::begin(CommandBuffer& command_buffer, const PerPassData& per_pass)
-{
-}
+        per_pass_data.colour_attachments[colour_target_idx] =
+        {
+            .texture = texture,
+            .load_op = attachment_info.load_op,
+            .store_op = attachment_info.store_op,
+            .colour_clear_value = attachment_info.colour_clear_value,
+        };
 
-void RenderPass::next_subpass(CommandBuffer& command_buffer)
-{
-}
+    }
 
-void RenderPass::end(CommandBuffer& command_buffer)
-{
+    if (m_info.depth_attachment_info)
+    {
+        texture = renderer.get_texture(m_info.depth_attachment_info->name);
+
+        per_pass_data.depth_attachment =
+        {
+            .texture = texture,
+            .load_op = m_info.depth_attachment_info->load_op,
+            .store_op = m_info.depth_attachment_info->store_op,
+            .depth_stencil_clear = m_info.depth_attachment_info->depth_stencil_clear
+        };
+    }
+
+    per_pass_data.render_area =
+    {
+        .w = texture->width(),
+        .h = texture->height()
+    };
+
+    return per_pass_data;
 }

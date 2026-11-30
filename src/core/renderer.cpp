@@ -5,12 +5,13 @@
 #include "rend/core/containers/data_array_iterator.h"
 #include "rend/core/descriptor_update_rate.h"
 #include "rend/core/draw_item.h"
+#include "rend/core/draw_pass.h"
 #include "rend/core/material.h"
 #include "rend/core/mesh.h"
 #include "rend/core/pipeline_layout.h"
 #include "rend/core/rend.h"
 #include "rend/core/rend_object.h"
-#include "rend/core/render_strategy.h"
+#include "rend/core/render_pass.h"
 #include "rend/core/shader_set.h"
 #include "rend/core/view.h"
 
@@ -62,7 +63,15 @@ Window* Renderer::get_window(void) const
 
 void Renderer::add_draw_item(const DrawItem& item)
 {
-    _draw_items.push_back(item);
+    auto* material = item.material;
+    auto draw_passes = material->get_draw_passes();
+
+    for (int i = 0; i < material->get_draw_passes_count(); ++i)
+    {
+        auto* draw_pass = draw_passes[i];
+        auto& render_pass = draw_pass->get_render_pass();
+        render_pass.add_draw_item(item, *draw_pass);
+    }
 }
 
 void Renderer::add_pre_render_task(const std::function<void(void)>& func)
@@ -70,27 +79,29 @@ void Renderer::add_pre_render_task(const std::function<void(void)>& func)
     _pre_render_queue.push(func);
 }
 
-//void Renderer::add_point_light(glm::vec3 position, const PointLight& light)
-//{
-//    _light_uniform_data.light_positions[_light_uniform_data.light_count] = glm::vec4(position, 0.0f);
-//    _light_uniform_data.light_data[_light_uniform_data.light_count] = light;
-//    ++_light_uniform_data.light_count;
-//    _lights_dirty = true;
-//}
+RenderPass* Renderer::create_render_pass(const std::string& name, const RenderPassInfo& info)
+{
+    auto rend_handle = m_render_passes.allocate(name, info);
+    auto* render_pass = m_render_passes.get(rend_handle);
+    render_pass->_rend_handle = rend_handle;
+    return render_pass;
+}
 
-//void Renderer::set_camera(const CameraData& camera)
-//{
-//    _camera_data = camera;
-//    _camera_data_dirty = true;
-//}
+RenderGraph* Renderer::create_render_graph(const std::string& name, const RenderGraphInfo& info)
+{
+    auto rend_handle = m_render_graphs.allocate(name, info);
+    auto* render_graph = m_render_graphs.get(rend_handle);
+    render_graph->_rend_handle = rend_handle;
+    return render_graph;
+}
 
-//DrawPass* Renderer::create_draw_pass(const std::string& name, const DrawPassInfo& info)
-//{
-//    auto rend_handle = _draw_passes.allocate(name, info);
-//    auto* draw_pass = _draw_passes.get(rend_handle);
-//    draw_pass->_rend_handle = rend_handle;
-//    return draw_pass;
-//}
+DrawPass* Renderer::create_draw_pass(const std::string& name, const DrawPassInfo& info)
+{
+    auto rend_handle = _draw_passes.allocate(name, info);
+    auto* draw_pass = _draw_passes.get(rend_handle);
+    draw_pass->_rend_handle = rend_handle;
+    return draw_pass;
+}
 
 Material* Renderer::create_material(const std::string& name, const MaterialInfo& info)
 {
@@ -128,14 +139,6 @@ Mesh* Renderer::create_mesh(const std::string& name, GPUBuffer* vertex_buffer, G
     return mesh;
 }
 
-RenderStrategy* Renderer::create_render_strategy(const std::string& name, const RenderStrategyInfo& info)
-{
-    auto rend_handle = _render_strategies.allocate(name, info);
-    auto* render_strategy = _render_strategies.get(rend_handle);
-    static_cast<RendObject*>(render_strategy)->_rend_handle = rend_handle;
-    return render_strategy;
-}
-
 ShaderSet* Renderer::create_shader_set(const std::string& name, const ShaderSetInfo& info)
 {
     std::array<DescriptorSetLayout*, static_cast<int>(DescriptorUpdateRate::Count)> layouts{};
@@ -162,45 +165,6 @@ ShaderSet* Renderer::create_shader_set(const std::string& name, const ShaderSetI
     return rend_shader_set;
 }
 
-//SubPass* Renderer::create_sub_pass(const std::string& name, const SubPassInfo& info)
-//{
-//    //PipelineInfo pl_info{};
-//    //pl_info.shader_set = info.shader_set;
-//    //pl_info.shaders[0] = &info.shader_set->get_shader(ShaderIndex::SHADER_INDEX_VERTEX);
-//    //pl_info.shaders[1] = &info.shader_set->get_shader(ShaderIndex::SHADER_INDEX_FRAGMENT);
-//    //pl_info.vertex_binding_info.index = 0;
-//    //pl_info.vertex_binding_info.stride = 32; // TODO: Figure out how to work out vertex bindings properly
-//
-//    //const auto& va_infos = info.shader_set->get_vertex_attribute_infos();
-//    //pl_info.vertex_attribute_info_count = va_infos.size();
-//
-//    //for(size_t i = 0; i < va_infos.size(); ++i)
-//    //{
-//    //    pl_info.vertex_attribute_infos[i] = va_infos[i];
-//    //    pl_info.vertex_attribute_infos[i].binding = &pl_info.vertex_binding_info;
-//    //}
-//
-//    // TODO: Make this dynamic
-//    //pl_info.colour_blending_info.blend_attachments[0].blend_enabled = true;
-//    //pl_info.colour_blending_info.blend_attachments[0].colour_src_factor = BlendFactor::ONE;
-//    //pl_info.colour_blending_info.blend_attachments[0].colour_dst_factor = BlendFactor::ZERO;
-//    //pl_info.colour_blending_info.blend_attachments_count = 1;
-//
-//    //pl_info.dynamic_states = DynamicState::VIEWPORT | DynamicState::SCISSOR;
-//    //pl_info.viewport_info_count = 1;
-//    //pl_info.scissor_info_count = 1;
-//
-//    //pl_info.layout = &info.shader_set->get_pipeline_layout();
-//    //pl_info.render_pass = info.render_pass;
-//
-//    //Pipeline* pipeline = create_pipeline("Pipeline: " + name, pl_info);
-//
-//    auto rend_handle = _sub_passes.allocate(name, info);
-//    auto* sub_pass = _sub_passes.get(rend_handle);
-//    sub_pass->_rend_handle = rend_handle;
-//    return sub_pass;
-//}
-
 View* Renderer::create_view(const std::string& name, const ViewInfo& info)
 {
     auto rend_handle = _views.allocate(name, info);
@@ -209,11 +173,23 @@ View* Renderer::create_view(const std::string& name, const ViewInfo& info)
     return view;
 }
 
-//void Renderer::destroy_draw_pass(DrawPass* draw_pass)
-//{
-//    auto rend_handle = draw_pass->rend_handle();
-//    _draw_passes.deallocate(rend_handle);
-//}
+void Renderer::destroy_render_pass(RenderPass* render_pass)
+{
+    auto rend_handle = render_pass->rend_handle();
+    m_render_passes.deallocate(rend_handle);
+}
+
+void Renderer::destroy_render_graph(RenderGraph* render_graph)
+{
+    auto rend_handle = render_graph->rend_handle();
+    m_render_passes.deallocate(rend_handle);
+}
+
+void Renderer::destroy_draw_pass(DrawPass* draw_pass)
+{
+    auto rend_handle = draw_pass->rend_handle();
+    _draw_passes.deallocate(rend_handle);
+}
 
 void Renderer::destroy_material(Material* material)
 {
@@ -227,23 +203,11 @@ void Renderer::destroy_mesh(Mesh* mesh)
     _meshes.deallocate(rend_handle);
 }
 
-void Renderer::destroy_render_strategy(RenderStrategy* render_strategy) 
-{
-    auto rend_handle = render_strategy->rend_handle();
-    _render_strategies.deallocate(rend_handle);
-}
-
 void Renderer::destroy_shader_set(ShaderSet* shader_set)
 {
     auto rend_handle = shader_set->rend_handle();
     _shader_sets.deallocate(rend_handle);
 }
-
-//void Renderer::destroy_sub_pass(SubPass* sub_pass)
-//{
-//    auto rend_handle = sub_pass->rend_handle();
-//    _sub_passes.deallocate(rend_handle);
-//}
 
 void Renderer::destroy_view(View* view)
 {
@@ -256,18 +220,31 @@ PresentationMode Renderer::get_presentation_mode(void) const
     return _presentation_mode;
 }
 
-//DrawPass* Renderer::get_draw_pass(const std::string& name) const
-//{
-//    for(const DrawPass& draw_pass : _draw_passes)
-//    {
-//        if(draw_pass.name() == name)
-//        {
-//            return const_cast<DrawPass*>(&draw_pass);
-//        }
-//    }
-//
-//    return nullptr;
-//}
+RenderPass* Renderer::get_render_pass(const std::string& name) const
+{
+    for (const RenderPass& render_pass : m_render_passes)
+    {
+        if (render_pass.get_name() == name)
+        {
+            return const_cast<RenderPass*>(&render_pass);
+        }
+    }
+
+    return nullptr;
+}
+
+RenderGraph* Renderer::get_render_graph(const std::string& name) const
+{
+    for (const RenderGraph& render_graph : m_render_graphs)
+    {
+        if (render_graph.get_name() == name)
+        {
+            return const_cast<RenderGraph*>(&render_graph);
+        }
+    }
+
+    return nullptr;
+}
 
 ShaderSet* Renderer::get_shader_set(const std::string& name) const
 {
