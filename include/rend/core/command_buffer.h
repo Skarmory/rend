@@ -4,7 +4,9 @@
 #include "rend/rend_api.h"
 #include "rend/core/gpu_resource.h"
 #include "rend/core/rend_defs.h"
+#include "rend/core/descriptor_update_rate.h"
 
+#include <array>
 #include <vector>
 
 namespace rend
@@ -39,7 +41,8 @@ public:
     virtual CommandBufferState get_state(void) const = 0;
 
     virtual void reset(void) = 0;
-    virtual void bind_descriptor_sets(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const std::vector<const DescriptorSet*> descriptor_sets) = 0;
+    virtual void bind_descriptor_sets(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const std::array<const DescriptorSet*, DescriptorUpdateRate::Count> descriptor_sets) = 0;
+    virtual void bind_descriptor_set(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const DescriptorSet& descriptor_set) = 0;
     virtual void bind_pipeline(PipelineBindPoint bind_point, const Pipeline& pipeline) = 0;
     virtual void bind_vertex_buffer(const GPUBuffer& vertex_buffer) = 0;
     virtual void bind_index_buffer(const GPUBuffer& index_buffer) = 0;
@@ -54,6 +57,11 @@ public:
     virtual void set_viewports(const std::vector<ViewportInfo>& viewports) = 0;
     virtual void set_scissor(const ViewportInfo& scissor) = 0;
     virtual void set_scissors(const std::vector<ViewportInfo>& scissors) = 0;
+
+protected:
+    const Pipeline* m_bound_pipeline{ nullptr };
+    const PipelineLayout* m_bound_pipeline_layout{ nullptr };
+    std::array<const DescriptorSet*, DescriptorUpdateRate::Count> m_bound_descriptor_sets{};
 };
 
 }

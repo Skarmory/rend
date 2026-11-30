@@ -46,27 +46,56 @@ VkCommandBuffer VulkanCommandBuffer::vk_handle(void) const
     return _vk_handle;
 }
 
-void VulkanCommandBuffer::bind_descriptor_sets(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const std::vector<const DescriptorSet*> descriptor_sets)
+void VulkanCommandBuffer::bind_descriptor_sets(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const std::array<const DescriptorSet*, DescriptorUpdateRate::Count> descriptor_sets)
 {
-    const int c_descriptor_set_max = 8;
-
     VkPipelineBindPoint vk_bind_point   = vulkan_helpers::convert_pipeline_bind_point(bind_point);
     const auto& vk_pipeline_layout = static_cast<const VulkanPipelineLayout&>(pipeline_layout).vk_handle();
-
-    std::array<VkDescriptorSet, c_descriptor_set_max> vk_descriptor_sets;
-    for(size_t i = 0; i < descriptor_sets.size(); ++i)
-    {
-        const auto& desc_set_info = static_cast<const VulkanDescriptorSet*>(descriptor_sets[i])->vk_set_info();
-        vk_descriptor_sets[i] = desc_set_info.set;
-    }
-
     uint32_t first_set = descriptor_sets.front()->get_update_rate();
 
-    vkCmdBindDescriptorSets(_vk_handle, vk_bind_point, vk_pipeline_layout, first_set, static_cast<uint32_t>(descriptor_sets.size()), vk_descriptor_sets.data(), 0, nullptr);
+    std::array<VkDescriptorSet, DescriptorUpdateRate::Count> vk_descriptor_sets{};
+    uint32_t count = 0;
+
+    for (size_t i = 0; i < descriptor_sets.size(); ++i)
+    {
+        if (descriptor_sets[i] != nullptr)
+        {
+            const auto& desc_set_info = static_cast<const VulkanDescriptorSet*>(descriptor_sets[i])->vk_set_info();
+            vk_descriptor_sets[i] = desc_set_info.set;
+            ++count;
+        }
+
+        m_bound_descriptor_sets[i] = descriptor_sets[i];
+    }
+
+    vkCmdBindDescriptorSets(_vk_handle, vk_bind_point, vk_pipeline_layout, first_set, count, vk_descriptor_sets.data(), 0, nullptr);
+
+    m_bound_pipeline_layout = &pipeline_layout;
+}
+
+void VulkanCommandBuffer::bind_descriptor_set(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const DescriptorSet& descriptor_set)
+{
+    auto update_rate = descriptor_set.get_update_rate();
+    if (m_bound_descriptor_sets[update_rate] == &descriptor_set)
+    {
+        return;
+    }
+
+    auto vk_bind_point = vulkan_helpers::convert_pipeline_bind_point(bind_point);
+    const auto& vk_pipeline_layout = static_cast<const VulkanPipelineLayout&>(pipeline_layout).vk_handle();
+    auto vk_descriptor_set = static_cast<const VulkanDescriptorSet&>(descriptor_set).vk_set_info().set;
+
+    vkCmdBindDescriptorSets(_vk_handle, vk_bind_point, vk_pipeline_layout, descriptor_set.get_update_rate(), 1, &vk_descriptor_set, 0, nullptr);
+
+    m_bound_descriptor_sets[update_rate] = &descriptor_set;
 }
 
 void VulkanCommandBuffer::bind_pipeline(PipelineBindPoint bind_point, const Pipeline& pipeline)
 {
+    if (m_bound_pipeline == &pipeline)
+    {
+        return;
+    }
+
     VkPipeline vk_pipeline = static_cast<const VulkanPipeline&>(pipeline).vk_handle();
     vkCmdBindPipeline(_vk_handle, vulkan_helpers::convert_pipeline_bind_point(bind_point), vk_pipeline);
 }

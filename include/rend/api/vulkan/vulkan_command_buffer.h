@@ -3,6 +3,7 @@
 
 #include "rend/core/command_buffer.h"
 #include "rend/core/rend_defs.h"
+#include "rend/core/descriptor_update_rate.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -15,7 +16,7 @@ namespace rend
 class GPUTexture;
 struct PerPassData;
 class RenderPass;
-
+enum DescriptorUpdateRate;
 class VulkanCommandBuffer : public CommandBuffer
 {
 
@@ -26,7 +27,8 @@ public:
     // Common functions
     CommandBufferState get_state(void) const override;
     void reset(void) override;
-    void bind_descriptor_sets(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const std::vector<const DescriptorSet*> descriptor_sets) override;
+    void bind_descriptor_sets(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const std::array<const DescriptorSet*, DescriptorUpdateRate::Count> descriptor_sets) override;
+    void bind_descriptor_set(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const DescriptorSet& descriptor_set) override;
     void bind_pipeline(PipelineBindPoint bind_point, const Pipeline& pipeline) override;
     void bind_vertex_buffer(const GPUBuffer& vertex_buffer) override;
     void bind_index_buffer(const GPUBuffer& index_buffer) override;
