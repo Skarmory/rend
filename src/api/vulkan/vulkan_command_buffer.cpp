@@ -455,7 +455,9 @@ void VulkanCommandBuffer::pipeline_barrier(const PipelineBarrierInfo& info) cons
     std::array<VkImageMemoryBarrier, C_BARRIERS_MAX> vk_image_memory_barriers{};
     for(size_t barrier_idx{ 0 }; barrier_idx < info.image_memory_barrier_count; ++barrier_idx)
     {
-        const auto& image_info = static_cast<VulkanTexture*>(info.image_memory_barriers[barrier_idx].image)->vk_image_info();
+        const auto* texture = static_cast<VulkanTexture*>(info.image_memory_barriers[barrier_idx].image);
+        const auto& image_info = texture->vk_image_info();
+        const VkImageAspectFlags aspect_mask = vulkan_helpers::find_image_aspects(vulkan_helpers::convert_format(texture->format()));
 
         vk_image_memory_barriers[barrier_idx].sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         vk_image_memory_barriers[barrier_idx].pNext               = nullptr;
@@ -468,7 +470,7 @@ void VulkanCommandBuffer::pipeline_barrier(const PipelineBarrierInfo& info) cons
         vk_image_memory_barriers[barrier_idx].image               = image_info.image;
         vk_image_memory_barriers[barrier_idx].subresourceRange    =
         {
-            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .aspectMask     = aspect_mask,
             .baseMipLevel   = info.image_memory_barriers[barrier_idx].base_mip_level,
             .levelCount     = info.image_memory_barriers[barrier_idx].mip_level_count,
             .baseArrayLayer = info.image_memory_barriers[barrier_idx].base_layer,
