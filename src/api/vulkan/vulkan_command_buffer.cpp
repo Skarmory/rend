@@ -98,6 +98,8 @@ void VulkanCommandBuffer::bind_pipeline(PipelineBindPoint bind_point, const Pipe
 
     VkPipeline vk_pipeline = static_cast<const VulkanPipeline&>(pipeline).vk_handle();
     vkCmdBindPipeline(_vk_handle, vulkan_helpers::convert_pipeline_bind_point(bind_point), vk_pipeline);
+
+    m_bound_pipeline = &pipeline;
 }
 
 void VulkanCommandBuffer::bind_vertex_buffer(const GPUBuffer& vertex_buffer)
@@ -321,6 +323,11 @@ void VulkanCommandBuffer::reset(void)
     core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "COMMAND BUFFER | " + name() + " | Reset");
     vkResetCommandBuffer(_vk_handle, 0);
     _state = CommandBufferState::INITIAL;
+
+    // Bound state does not survive a reset, so forget what was bound last time this buffer was recorded.
+    m_bound_pipeline = nullptr;
+    m_bound_pipeline_layout = nullptr;
+    m_bound_descriptor_sets.fill(nullptr);
 }
 
 void VulkanCommandBuffer::set_viewport(const ViewportInfo& viewport)
