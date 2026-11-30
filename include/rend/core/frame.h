@@ -36,7 +36,7 @@ struct REND_API FrameData
     DescriptorSet* current_material_set{ nullptr };
 
     [[nodiscard]] GPUTexture*  find_render_target(const std::string& name) const;
-    [[nodiscard]] Framebuffer* find_framebuffer(const std::string& name) const;
+    //[[nodiscard]] Framebuffer* find_framebuffer(const std::string& name) const;
 };
 
 }

@@ -24,16 +24,16 @@ GPUTexture* FrameData::find_render_target(const std::string& name) const
     return nullptr;
 }
 
-Framebuffer* FrameData::find_framebuffer(const std::string& name) const
-{
-    for(const auto& framebuffer : framebuffers)
-    {
-        if(framebuffer->name() == name)
-        {
-            return framebuffer;
-        }
-    }
-
-    return nullptr;
-}
+//Framebuffer* FrameData::find_framebuffer(const std::string& name) const
+//{
+//    for(const auto& framebuffer : framebuffers)
+//    {
+//        if(framebuffer->name() == name)
+//        {
+//            return framebuffer;
+//        }
+//    }
+//
+//    return nullptr;
+//}
 

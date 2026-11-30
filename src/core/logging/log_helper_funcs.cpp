@@ -47,21 +47,21 @@ namespace
     }
 }
 
-std::string rend::core::logging::to_string(const rend::AttachmentInfo& info)
-{
-    std::string str = "{ ";
-    str += "format: " + FormatNames[static_cast<int>(info.format)] + ", ";
-    str += "samples: " + MSAASamplesNames[static_cast<int>(info.samples)] + ", ";
-    str += "load_op: " + LoadOpNames[static_cast<int>(info.load_op)] + ", ";
-    str += "store_op: " + StoreOpNames[static_cast<int>(info.store_op)] + ", ";
-    str += "stencil_load op: " + LoadOpNames[static_cast<int>(info.stencil_load_op)] + ", ";
-    str += "stencil_store op: " + StoreOpNames[static_cast<int>(info.stencil_store_op)] + ", ";
-    str += "initial_layout: " + ImageLayoutNames[static_cast<int>(info.initial_layout)] + ", ";
-    str += "final_layout: " + ImageLayoutNames[static_cast<int>(info.final_layout)];
-    str += " }";
-
-    return str;
-}
+//std::string rend::core::logging::to_string(const rend::AttachmentInfo& info)
+//{
+//    std::string str = "{ ";
+//    str += "format: " + FormatNames[static_cast<int>(info.format)] + ", ";
+//    str += "samples: " + MSAASamplesNames[static_cast<int>(info.samples)] + ", ";
+//    str += "load_op: " + LoadOpNames[static_cast<int>(info.load_op)] + ", ";
+//    str += "store_op: " + StoreOpNames[static_cast<int>(info.store_op)] + ", ";
+//    str += "stencil_load op: " + LoadOpNames[static_cast<int>(info.stencil_load_op)] + ", ";
+//    str += "stencil_store op: " + StoreOpNames[static_cast<int>(info.stencil_store_op)] + ", ";
+//    str += "initial_layout: " + ImageLayoutNames[static_cast<int>(info.initial_layout)] + ", ";
+//    str += "final_layout: " + ImageLayoutNames[static_cast<int>(info.final_layout)];
+//    str += " }";
+//
+//    return str;
+//}
 
 std::string rend::core::logging::to_string(const rend::BufferInfo& info)
 {
@@ -100,44 +100,44 @@ std::string rend::core::logging::to_string(rend::BufferUsage usage)
     return ret;
 }
 
-std::string rend::core::logging::to_string(const rend::FramebufferInfo& info)
-{
-    std::string str = "{ ";
-    str += "width: " + std::to_string(info.width) + ", ";
-    str += "height: " + std::to_string(info.height) + ", ";
-    str += "depth: " + std::to_string(info.depth) + ", ";
-    str += "layers: " + std::to_string(info.layers) + ", ";
-    str += "use size ratio: " + std::to_string(static_cast<int>(info.use_size_ratio)) + ", ";
-    str += "size ratio: " + SizeRatioNames[static_cast<int>(info.use_size_ratio)] + ", ";
-    str += "render pass: " + info.render_pass->name() + ", ";
-    str += "render targets: { ";
-    for(const auto& render_target : info.named_render_targets)
-    {
-        str += render_target + ", ";
-    }
-    str += " }";
-    str += " }";
+//std::string rend::core::logging::to_string(const rend::FramebufferInfo& info)
+//{
+//    std::string str = "{ ";
+//    str += "width: " + std::to_string(info.width) + ", ";
+//    str += "height: " + std::to_string(info.height) + ", ";
+//    str += "depth: " + std::to_string(info.depth) + ", ";
+//    str += "layers: " + std::to_string(info.layers) + ", ";
+//    str += "use size ratio: " + std::to_string(static_cast<int>(info.use_size_ratio)) + ", ";
+//    str += "size ratio: " + SizeRatioNames[static_cast<int>(info.use_size_ratio)] + ", ";
+//    str += "render pass: " + info.render_pass->name() + ", ";
+//    str += "render targets: { ";
+//    for(const auto& render_target : info.named_render_targets)
+//    {
+//        str += render_target + ", ";
+//    }
+//    str += " }";
+//    str += " }";
+//
+//    return str;
+//}
 
-    return str;
-}
-
-std::string rend::core::logging::to_string(const rend::PerPassData& ppd)
-{
-    std::string str = "{ ";
-    str += "framebuffer: " + ppd.framebuffer->name() + ", ";
-    str += "attachments : { ";
-    for(size_t i = 0; i < ppd.attachments_count; ++i)
-    {
-        str += ppd.attachments[i]->name() + ", ";
-    }
-    str += "}, ";
-    str += "colour clear: " + to_string(ppd.colour_clear) + ", ";
-    str += "depth clear: " + to_string(ppd.depth_clear) + ", ";
-    str += "render area: " + to_string(ppd.render_area);
-    str += " }";
-
-    return str;
-}
+//std::string rend::core::logging::to_string(const rend::PerPassData& ppd)
+//{
+//    std::string str = "{ ";
+//    //str += "framebuffer: " + ppd.framebuffer->name() + ", ";
+//    str += "colour attachments : { ";
+//    for(size_t i = 0; i < ppd.colour_attachment_count; ++i)
+//    {
+//        str += ppd.colour_attachments[i].name() + ", ";
+//    }
+//    str += "}, ";
+//    str += "colour clear: " + to_string(ppd.colour_clear) + ", ";
+//    str += "depth clear: " + to_string(ppd.depth_clear) + ", ";
+//    str += "render area: " + to_string(ppd.render_area);
+//    str += " }";
+//
+//    return str;
+//}
 
 std::string rend::core::logging::to_string(PipelineBindPoint bind_point)
 {
@@ -155,74 +155,74 @@ std::string rend::core::logging::to_string(const rend::RenderArea& area)
     return str;
 }
 
-std::string rend::core::logging::to_string(const rend::SubPassDescription& subpass_description)
-{
-    std::string str = "{ ";
+//std::string rend::core::logging::to_string(const rend::SubPassDescription& subpass_description)
+//{
+//    std::string str = "{ ";
+//
+//    str += "bind point: " + to_string(subpass_description.bind_point) + ", ";
+//    str += "colour attachments: { ";
+//    for(const auto& idx : subpass_description.colour_attachment_infos)
+//    {
+//        str += std::to_string(idx) + ", ";
+//    }
+//    str += "}, ";
+//
+//    str += "input attachments: { ";
+//    for(const auto& idx : subpass_description.input_attachment_infos)
+//    {
+//        str += std::to_string(idx) + ", ";
+//    }
+//    str += "}, ";
+//
+//    str += "resolve attachments: { ";
+//    for(const auto& idx : subpass_description.resolve_attachment_infos)
+//    {
+//        str += std::to_string(idx) + ", ";
+//    }
+//    str += "}, ";
+//
+//    str += "preserve attachments: { ";
+//    for(const auto& idx : subpass_description.preserve_attachments)
+//    {
+//        str += std::to_string(idx) + ", ";
+//    }
+//    str += "}, ";
+//
+//    if (subpass_description.depth_stencil_attachment)
+//    {
+//        str += "depth attachment: " + std::to_string(*subpass_description.depth_stencil_attachment);
+//    }
+//    else
+//    {
+//        str += "depth attachment: none";
+//    }
+//
+//    str += " }";
+//    return str;
+//}
 
-    str += "bind point: " + to_string(subpass_description.bind_point) + ", ";
-    str += "colour attachments: { ";
-    for(const auto& idx : subpass_description.colour_attachment_infos)
-    {
-        str += std::to_string(idx) + ", ";
-    }
-    str += "}, ";
-
-    str += "input attachments: { ";
-    for(const auto& idx : subpass_description.input_attachment_infos)
-    {
-        str += std::to_string(idx) + ", ";
-    }
-    str += "}, ";
-
-    str += "resolve attachments: { ";
-    for(const auto& idx : subpass_description.resolve_attachment_infos)
-    {
-        str += std::to_string(idx) + ", ";
-    }
-    str += "}, ";
-
-    str += "preserve attachments: { ";
-    for(const auto& idx : subpass_description.preserve_attachments)
-    {
-        str += std::to_string(idx) + ", ";
-    }
-    str += "}, ";
-
-    if (subpass_description.depth_stencil_attachment)
-    {
-        str += "depth attachment: " + std::to_string(*subpass_description.depth_stencil_attachment);
-    }
-    else
-    {
-        str += "depth attachment: none";
-    }
-
-    str += " }";
-    return str;
-}
-
-std::string rend::core::logging::to_string(const rend::RenderPassInfo& info)
-{
-    std::string str = "{ ";
-
-    str += "attachments: { ";
-    for(const auto& attachment_info : info.attachment_infos)
-    {
-        str += to_string(attachment_info) + ", ";
-    }
-    str += " }, ";
-
-    str += "subpasses: { ";
-    for(const auto& subpass : info.subpasses)
-    {
-        str += to_string(subpass) + ", ";
-    }
-    str += " }";
-
-    str += " }";
-
-    return str;
-}
+//std::string rend::core::logging::to_string(const rend::RenderPassInfo& info)
+//{
+//    std::string str = "{ ";
+//
+//    str += "attachments: { ";
+//    for(const auto& attachment_info : info.attachment_infos)
+//    {
+//        str += to_string(attachment_info) + ", ";
+//    }
+//    str += " }, ";
+//
+//    str += "subpasses: { ";
+//    for(const auto& subpass : info.subpasses)
+//    {
+//        str += to_string(subpass) + ", ";
+//    }
+//    str += " }";
+//
+//    str += " }";
+//
+//    return str;
+//}
 
 std::string rend::core::logging::to_string(const rend::RGBA& rgba)
 {

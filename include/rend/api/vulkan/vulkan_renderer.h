@@ -78,10 +78,10 @@ public:
     [[nodiscard]] GPUBuffer*           create_buffer(const std::string& name, const BufferInfo& info) override;
     [[nodiscard]] DescriptorSet*       create_descriptor_set(const std::string& name, const DescriptorSetLayout& layout) override;
     [[nodiscard]] DescriptorSetLayout* create_descriptor_set_layout(const std::string& name, const DescriptorSetLayoutInfo& info) override;
-                  void                 create_framebuffer(const std::string& name, const FramebufferInfo& info) override;
+                  //void                 create_framebuffer(const std::string& name, const FramebufferInfo& info) override;
     [[nodiscard]] Pipeline*            create_pipeline(const std::string& name, const PipelineInfo& info) override; 
     [[nodiscard]] PipelineLayout*      create_pipeline_layout(const std::string& name, const PipelineLayoutInfo& info) override;
-    [[nodiscard]] RenderPass*          create_render_pass(const std::string& name, const RenderPassInfo& info) override;
+    //[[nodiscard]] RenderPass*          create_render_pass(const std::string& name, const RenderPassInfo& info) override;
                   void                 create_render_target(const std::string& name, const TextureInfo& info) override;
     [[nodiscard]] Shader*              create_shader(const std::string& name, const void* code, uint32_t size_bytes, ShaderStage type) override;
     [[nodiscard]] GPUTexture*          create_texture(const std::string& name, const TextureInfo& info) override;
@@ -89,10 +89,10 @@ public:
     void destroy_buffer(GPUBuffer* buffer) override;
     void destroy_descriptor_set(DescriptorSet* set) override;
     void destroy_descriptor_set_layout(DescriptorSetLayout* layout) override;
-    void destroy_framebuffer(Framebuffer* framebuffer) override;
+    //void destroy_framebuffer(Framebuffer* framebuffer) override;
     void destroy_pipeline(Pipeline* pipeline) override;
     void destroy_pipeline_layout(PipelineLayout* pipeline_layout) override;
-    void destroy_render_pass(RenderPass* render_pass) override;
+    //void destroy_render_pass(RenderPass* render_pass) override;
     void destroy_shader(Shader* shader) override;
     void destroy_texture(GPUTexture* texture) override;
 
@@ -100,8 +100,8 @@ protected:
     void _resize(void) override;
 
 private:
-    [[nodiscard]] Framebuffer*   _create_framebuffer(const std::string& name, const FramebufferInfo& info);
-    [[nodiscard]] PerPassData    _create_per_pass_data(const Framebuffer& framebuffer, const ColourClear& colour_clear, const DepthStencilClear& depth_clear, const RenderArea& render_area);
+    //[[nodiscard]] Framebuffer*   _create_framebuffer(const std::string& name, const FramebufferInfo& info);
+    //[[nodiscard]] PerPassData _create_per_pass_data(const DrawPass& draw_pass, const FrameData& frame_res, const ViewportInfo& vp_info, const ColourClear& colour_clear, const DepthStencilClear& depth_clear, const RenderArea& render_area);
 
     VulkanBuffer* _create_staging_buffer(void);
     void _destroy_staging_buffer(VulkanBuffer* buffer);
@@ -110,6 +110,7 @@ private:
     //DrawItemsByMaterial _group_draw_items(void);
     //void            _process_draw_items(void);
 
+    //static void _process_draw_pass(CommandBuffer& cmd, const DrawPass& draw_pass, PerPassData& per_pass_data, std::span<DrawItem* const> draw_items);
 
 private: // vars
     static const int _STAGING_BUFFERS_MAX = 8;
@@ -123,10 +124,10 @@ private: // vars
     DataArray<VulkanBuffer> _buffers;
     DataArray<VulkanDescriptorSet> _descriptor_sets;
     DataArray<VulkanDescriptorSetLayout> _descriptor_set_layouts;
-    DataArray<VulkanFramebuffer> _framebuffers;
+    //DataArray<VulkanFramebuffer> _framebuffers;
     DataArray<VulkanPipeline> _pipelines;
     DataArray<VulkanPipelineLayout> _pipeline_layouts;
-    DataArray<VulkanRenderPass> _render_passes;
+    //DataArray<VulkanRenderPass> _render_passes;
     DataArray<VulkanShader> _shaders;
     DataArray<VulkanTexture> _textures;
 };

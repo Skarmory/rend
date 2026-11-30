@@ -222,11 +222,6 @@ void VulkanRenderer::uninitialise(void)
         destroy_shader(&shader);
     }
 
-    for(auto& framebuffer : _framebuffers)
-    {
-        destroy_framebuffer(&framebuffer);
-    }
-
     for(auto& pipeline : _pipelines)
     {
         destroy_pipeline(&pipeline);
@@ -235,11 +230,6 @@ void VulkanRenderer::uninitialise(void)
     for(auto& pipeline_layout : _pipeline_layouts)
     {
         destroy_pipeline_layout(&pipeline_layout);
-    }
-
-    for(auto& render_pass : _render_passes)
-    {
-        destroy_render_pass(&render_pass);
     }
 
     for(auto& descriptor_set : _descriptor_sets)
@@ -737,43 +727,43 @@ DescriptorSetLayout* VulkanRenderer::create_descriptor_set_layout(const std::str
     return rend_layout;
 }
 
-void VulkanRenderer::create_framebuffer(const std::string& name, const FramebufferInfo& info)
-{
-    FramebufferInfo copy_info = info;
-
-    if(info.use_size_ratio)
-    {
-        get_size_by_ratio(info.size_ratio, copy_info.width, copy_info.height);
-        copy_info.depth = 1;
-    }
-
-    //if(!info.named_depth_target.empty())
-    //{
-    //    auto* depth_target = get_texture(info.named_depth_target);
-    //    copy_info.depth_target = &depth_target->get_info();
-    //}
-
-    //for(size_t fidx = 0; fidx < _frame_datas.size(); ++fidx)
-    for (auto& frame_data : _frame_datas)
-    {
-        copy_info.render_targets.clear();
-
-        for(size_t rtidx = 0; rtidx < copy_info.named_render_targets.size(); ++rtidx)
-        {
-            auto& rt_name = copy_info.named_render_targets[rtidx];
-            const bool is_swapchain_attachment = rt_name == C_BACKBUFFER_NAME;
-
-            const auto& rt_texture_info = is_swapchain_attachment
-                ? _swapchain->get_backbuffer_texture_info() // Doesn't matter which we get -- we just need the image info
-                : frame_data.find_render_target(copy_info.named_render_targets[rtidx])->get_info();
-
-            copy_info.render_targets.push_back(rt_texture_info);
-        }
-
-        auto* framebuffer = _create_framebuffer(name, copy_info);
-        frame_data.framebuffers.push_back(framebuffer);
-    }
-}
+//void VulkanRenderer::create_framebuffer(const std::string& name, const FramebufferInfo& info)
+//{
+//    FramebufferInfo copy_info = info;
+//
+//    if(info.use_size_ratio)
+//    {
+//        get_size_by_ratio(info.size_ratio, copy_info.width, copy_info.height);
+//        copy_info.depth = 1;
+//    }
+//
+//    //if(!info.named_depth_target.empty())
+//    //{
+//    //    auto* depth_target = get_texture(info.named_depth_target);
+//    //    copy_info.depth_target = &depth_target->get_info();
+//    //}
+//
+//    //for(size_t fidx = 0; fidx < _frame_datas.size(); ++fidx)
+//    for (auto& frame_data : _frame_datas)
+//    {
+//        copy_info.render_targets.clear();
+//
+//        for(size_t rtidx = 0; rtidx < copy_info.named_render_targets.size(); ++rtidx)
+//        {
+//            auto& rt_name = copy_info.named_render_targets[rtidx];
+//            const bool is_swapchain_attachment = rt_name == C_BACKBUFFER_NAME;
+//
+//            const auto& rt_texture_info = is_swapchain_attachment
+//                ? _swapchain->get_backbuffer_texture_info() // Doesn't matter which we get -- we just need the image info
+//                : frame_data.find_render_target(copy_info.named_render_targets[rtidx])->get_info();
+//
+//            copy_info.render_targets.push_back(rt_texture_info);
+//        }
+//
+//        auto* framebuffer = _create_framebuffer(name, copy_info);
+//        frame_data.framebuffers.push_back(framebuffer);
+//    }
+//}
 
 Pipeline* VulkanRenderer::create_pipeline(const std::string& name, const PipelineInfo& info)
 {
@@ -803,47 +793,47 @@ PipelineLayout* VulkanRenderer::create_pipeline_layout(const std::string& name, 
     return rend_pipeline_layout;
 } 
 
-RenderPass* VulkanRenderer::create_render_pass(const std::string& name, const RenderPassInfo& info)
-{
-    RenderPassInfo copy_info = info;
-
-    for(size_t attachment_idx = 0; attachment_idx < info.attachment_infos.size(); ++attachment_idx)
-    {
-        auto& attachment_info = copy_info.attachment_infos[attachment_idx];
-
-        if(attachment_info.format == rend::Format::SWAPCHAIN)
-        {
-            attachment_info.format = _swapchain->get_format();
-        }
-    }
-
-    // Create render pass
-    VkRenderPass vk_render_pass = _device_context->create_render_pass(copy_info);
-    auto rend_handle = _render_passes.allocate(name, copy_info, vk_render_pass);
-    auto* rend_render_pass = _render_passes.get(rend_handle);
-    rend_render_pass->_rend_handle = rend_handle;
-
-    // Create subpasses associated with this render pass
-    //std::vector<SubPass*> subpasses;
-    //for(int i = 0; i < info.subpasses_count; ++i)
-    //{
-    //    std::stringstream ss;
-    //    ss << name << " , Subpass " << i;
-
-    //    SubPassInfo sp_info{};
-    //    sp_info.render_pass = rend_render_pass;
-    //    sp_info.subpass_index = i;
-    //    sp_info.shader_set = info.subpasses[i].shader_set;
-    //    SubPass*
-    //    rend_render_pass->add_subpass(ss.str(), sp_info);
-    //}
-
-#ifdef DEBUG
-    _device_context->set_debug_name("Render Pass: " + name, VK_OBJECT_TYPE_RENDER_PASS, reinterpret_cast<uint64_t>(vk_render_pass));
-#endif
-
-    return rend_render_pass;
-}
+//RenderPass* VulkanRenderer::create_render_pass(const std::string& name, const RenderPassInfo& info)
+//{
+//    RenderPassInfo copy_info = info;
+//
+//    for(size_t attachment_idx = 0; attachment_idx < info.attachment_infos.size(); ++attachment_idx)
+//    {
+//        auto& attachment_info = copy_info.attachment_infos[attachment_idx];
+//
+//        if(attachment_info.format == rend::Format::SWAPCHAIN)
+//        {
+//            attachment_info.format = _swapchain->get_format();
+//        }
+//    }
+//
+//    // Create render pass
+//    VkRenderPass vk_render_pass = _device_context->create_render_pass(copy_info);
+//    auto rend_handle = _render_passes.allocate(name, copy_info, vk_render_pass);
+//    auto* rend_render_pass = _render_passes.get(rend_handle);
+//    rend_render_pass->_rend_handle = rend_handle;
+//
+//    // Create subpasses associated with this render pass
+//    //std::vector<SubPass*> subpasses;
+//    //for(int i = 0; i < info.subpasses_count; ++i)
+//    //{
+//    //    std::stringstream ss;
+//    //    ss << name << " , Subpass " << i;
+//
+//    //    SubPassInfo sp_info{};
+//    //    sp_info.render_pass = rend_render_pass;
+//    //    sp_info.subpass_index = i;
+//    //    sp_info.shader_set = info.subpasses[i].shader_set;
+//    //    SubPass*
+//    //    rend_render_pass->add_subpass(ss.str(), sp_info);
+//    //}
+//
+//#ifdef DEBUG
+//    _device_context->set_debug_name("Render Pass: " + name, VK_OBJECT_TYPE_RENDER_PASS, reinterpret_cast<uint64_t>(vk_render_pass));
+//#endif
+//
+//    return rend_render_pass;
+//}
 
 void VulkanRenderer::create_render_target(const std::string& name, const TextureInfo& info)
 {
@@ -904,56 +894,57 @@ GPUTexture* VulkanRenderer::create_texture(const std::string& name, const Textur
     return rend_texture;
 }
 
-Framebuffer* VulkanRenderer::_create_framebuffer(const std::string& name, const FramebufferInfo& info)
-{
-    VkFramebuffer vk_framebuffer = _device_context->create_framebuffer(info);
-    auto rend_handle = _framebuffers.allocate(name, info, vk_framebuffer);
-    auto* rend_framebuffer = _framebuffers.get(rend_handle);
-    rend_framebuffer->_rend_handle = rend_handle;
+//Framebuffer* VulkanRenderer::_create_framebuffer(const std::string& name, const FramebufferInfo& info)
+//{
+//    VkFramebuffer vk_framebuffer = _device_context->create_framebuffer(info);
+//    auto rend_handle = _framebuffers.allocate(name, info, vk_framebuffer);
+//    auto* rend_framebuffer = _framebuffers.get(rend_handle);
+//    rend_framebuffer->_rend_handle = rend_handle;
+//
+//#ifdef DEBUG
+//    _device_context->set_debug_name("framebuffer: " + name, VK_OBJECT_TYPE_FRAMEBUFFER, reinterpret_cast<uint64_t>(vk_framebuffer));
+//#endif
+//
+//    return rend_framebuffer;
+//}
 
-#ifdef DEBUG
-    _device_context->set_debug_name("framebuffer: " + name, VK_OBJECT_TYPE_FRAMEBUFFER, reinterpret_cast<uint64_t>(vk_framebuffer));
-#endif
+//PerPassData VulkanRenderer::_create_per_pass_data(const RenderPass& draw_pass, const FrameData& frame_res, const ViewportInfo& vp_info)
+//{
+    
+    //auto& frame_data = _frame_datas[_current_frame];
 
-    return rend_framebuffer;
-}
-
-PerPassData VulkanRenderer::_create_per_pass_data(const Framebuffer& framebuffer, const ColourClear& colour_clear, const DepthStencilClear& depth_clear, const RenderArea& render_area)
-{
-    auto& frame_data = _frame_datas[_current_frame];
-
-    PerPassData ppd =
-    {
-        .framebuffer = &framebuffer,
-        .attachments = {},
-        .attachments_count = 0,
-        .colour_clear = colour_clear,
-        .depth_clear = depth_clear,
-        .render_area = render_area
-    };
+    //PerPassData ppd =
+    //{
+        //.framebuffer = &framebuffer,
+        //.attachments = {},
+        //.attachments_count = 0,
+        //.colour_clear = colour_clear,
+        //.depth_clear = depth_clear,
+        //.render_area = render_area
+    //};
 
     //auto& colour_attachments = fb.get_colour_attachment_names();
     //auto& depth_attachment = fb.get_depth_stencil_attachment_name();
-    const auto& attachment_names = framebuffer.get_attachment_names();
+    //const auto& attachment_names = framebuffer.get_attachment_names();
 
-    for(; ppd.attachments_count < attachment_names.size(); ++ppd.attachments_count)
-    {
-        const auto& attachment_name = attachment_names[ppd.attachments_count];
+    //for(; ppd.attachments_count < attachment_names.size(); ++ppd.attachments_count)
+    //{
+    //    const auto& attachment_name = attachment_names[ppd.attachments_count];
 
-        const auto* attachment = attachment_name == Renderer::C_BACKBUFFER_NAME
-            ? &_swapchain->get_backbuffer(frame_data.acquire.image_idx)
-            : _frame_datas[_current_frame].find_render_target(attachment_name);
+    //    const auto* attachment = attachment_name == Renderer::C_BACKBUFFER_NAME
+    //        ? &_swapchain->get_backbuffer(frame_data.acquire.image_idx)
+    //        : _frame_datas[_current_frame].find_render_target(attachment_name);
 
-        ppd.attachments[ppd.attachments_count] = attachment;
-    }
+    //    ppd.attachments[ppd.attachments_count] = attachment;
+    //}
 
     //if(depth_attachment.empty())
     //{
     //    ppd.attachments[ppd.attachments_count++] = get_texture(depth_attachment);
     //}
 
-    return ppd;
-}
+    //return ppd;
+//}
 
 VulkanBuffer* VulkanRenderer::_create_staging_buffer(void)
 {
@@ -1005,13 +996,13 @@ void VulkanRenderer::destroy_descriptor_set_layout(DescriptorSetLayout* layout)
     _descriptor_set_layouts.deallocate(rend_handle);
 }
 
-void VulkanRenderer::destroy_framebuffer(Framebuffer* framebuffer)
-{
-    auto* vulkan_framebuffer = static_cast<VulkanFramebuffer*>(framebuffer);
-    auto rend_handle = vulkan_framebuffer->rend_handle();
-    _device_context->destroy_framebuffer(vulkan_framebuffer->vk_handle());
-    _framebuffers.deallocate(rend_handle);
-}
+//void VulkanRenderer::destroy_framebuffer(Framebuffer* framebuffer)
+//{
+//    auto* vulkan_framebuffer = static_cast<VulkanFramebuffer*>(framebuffer);
+//    auto rend_handle = vulkan_framebuffer->rend_handle();
+//    _device_context->destroy_framebuffer(vulkan_framebuffer->vk_handle());
+//    _framebuffers.deallocate(rend_handle);
+//}
 
 void VulkanRenderer::destroy_pipeline(Pipeline* pipeline)
 {
@@ -1029,13 +1020,13 @@ void VulkanRenderer::destroy_pipeline_layout(PipelineLayout* pipeline_layout)
     _pipeline_layouts.deallocate(rend_handle);
 }
 
-void VulkanRenderer::destroy_render_pass(RenderPass* render_pass)
-{
-    auto* vulkan_render_pass = static_cast<VulkanRenderPass*>(render_pass);
-    auto rend_handle = render_pass->rend_handle();
-    _device_context->destroy_render_pass(vulkan_render_pass->vk_handle());
-    _render_passes.deallocate(rend_handle);
-}
+//void VulkanRenderer::destroy_render_pass(RenderPass* render_pass)
+//{
+//    auto* vulkan_render_pass = static_cast<VulkanRenderPass*>(render_pass);
+//    auto rend_handle = render_pass->rend_handle();
+//    _device_context->destroy_render_pass(vulkan_render_pass->vk_handle());
+//    _render_passes.deallocate(rend_handle);
+//}
 
 void VulkanRenderer::destroy_shader(Shader* shader)
 {
@@ -1104,14 +1095,14 @@ void VulkanRenderer::_resize(void)
             render_targets.push_back(create_texture(name, texture_info));
         }
 
-        for (auto& framebuffer : frame.framebuffers)
-        {
-            std::string name = framebuffer->name();
-            FramebufferInfo fb_info = framebuffer->get_info();
-            destroy_framebuffer(framebuffer);
-            get_size_by_ratio(fb_info.size_ratio, fb_info.width, fb_info.height);
-            framebuffers.push_back(_create_framebuffer(name, fb_info));
-        }
+        //for (auto& framebuffer : frame.framebuffers)
+        //{
+        //    std::string name = framebuffer->name();
+        //    FramebufferInfo fb_info = framebuffer->get_info();
+        //    destroy_framebuffer(framebuffer);
+        //    get_size_by_ratio(fb_info.size_ratio, fb_info.width, fb_info.height);
+        //    framebuffers.push_back(_create_framebuffer(name, fb_info));
+        //}
 
         frame.render_targets.swap(render_targets);
         frame.framebuffers.swap(framebuffers);
