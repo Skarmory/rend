@@ -17,11 +17,16 @@ RenderPass::RenderPass(const std::string& name, RenderPassInfo info)
         m_name(name),
         m_info(std::move(info))
 {
-    assert(m_info.descriptor_set_layout != nullptr);
+    m_draw_items.reserve(128);
+
+    // A pass only needs its own descriptor set if it has pass-specific resources (e.g. a shadow map it samples).
+    if (m_info.descriptor_set_layout == nullptr)
+    {
+        assert(m_info.descriptors_count == 0);
+        return;
+    }
 
     auto& renderer = Renderer::get_instance();
-
-    m_draw_items.reserve(128);
 
     std::stringstream sstream;
     sstream << m_name << " descriptor set";
@@ -75,13 +80,15 @@ void RenderPass::execute(CommandBuffer& cmd) const
         cmd.set_viewport(viewport);
         cmd.set_scissor(viewport);
 
-        // Bind the descriptors
-        // TODO: Provide these to the render pass, view from camera and lights from scene light resolution.
+        // Bind the descriptors. Each set binds at the index of its update rate.
         auto& material_set = queued_item.draw_item.material->get_descriptor_set();
         auto& view_set = queued_item.draw_item.view->get_descriptor_set();
         auto& pipeline_layout = queued_item.draw_pass->get_shader_set().get_pipeline_layout();
         cmd.bind_descriptor_set(PipelineBindPoint::GRAPHICS, pipeline_layout, view_set);
-        cmd.bind_descriptor_set(PipelineBindPoint::GRAPHICS, pipeline_layout, *m_descriptor_set);
+        if (m_descriptor_set != nullptr)
+        {
+            cmd.bind_descriptor_set(PipelineBindPoint::GRAPHICS, pipeline_layout, *m_descriptor_set);
+        }
         cmd.bind_descriptor_set(PipelineBindPoint::GRAPHICS, pipeline_layout, material_set);
 
         auto* draw_item = &queued_item.draw_item;
