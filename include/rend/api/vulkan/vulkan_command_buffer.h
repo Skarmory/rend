@@ -43,6 +43,8 @@ public:
     void set_viewports(const std::vector<ViewportInfo>& viewports) override;
     void set_scissor(const ViewportInfo& scissor) override;
     void set_scissors(const std::vector<ViewportInfo>& scissors) override;
+    void begin_render(const PerPassData& per_pass_data) override;
+    void end_render(void) override;
 
     // Vulkan-specific
     VkCommandBuffer vk_handle(void) const;
@@ -50,9 +52,6 @@ public:
     void transition_image(GPUTexture& texture, ImageLayout layout, uint32_t mips, uint32_t layers, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout new_layout) const;
     bool begin(void);
     void end(void);
-    void begin_render_pass(const RenderPass& render_pass, const PerPassData& per_pass_data) const;
-    void end_render_pass(void) const;
-    void next_subpass(void) const;
     void pipeline_barrier(const PipelineBarrierInfo& info) const;
 
 private:

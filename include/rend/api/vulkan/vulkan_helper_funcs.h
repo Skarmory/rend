@@ -19,7 +19,10 @@ VkImageType             find_image_type(VkExtent3D extent);
 VkImageViewType         find_image_view_type(VkImageType image_type, bool array, bool cube);
 VkImageAspectFlags      find_image_aspects(VkFormat format);
 
-VkAttachmentDescription convert_attachment_description(const AttachmentInfo& info);
+//VkAttachmentDescription convert_attachment_description(const AttachmentInfo& info);
+VkRenderingAttachmentInfo convert_colour_attachment(const Attachment& attachment);
+VkRenderingAttachmentInfo convert_depthstencil_attachment(const Attachment& attachment);
+void                    convert_colour_attachments(std::span<const Attachment> in_rend, std::span<VkRenderingAttachmentInfo> out_vk);
 VkFormat                convert_format(Format format);
 VkShaderStageFlagBits   convert_shader_stage(ShaderStage stage);
 VkShaderStageFlags      convert_shader_stages(ShaderStages stages);

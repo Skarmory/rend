@@ -105,20 +105,93 @@ VkImageAspectFlags vulkan_helpers::find_image_aspects(VkFormat format)
     return flags;
 }
 
-VkAttachmentDescription vulkan_helpers::convert_attachment_description(const AttachmentInfo& info)
+//VkAttachmentDescription vulkan_helpers::convert_attachment_description(const AttachmentInfo& info)
+//{
+//    return
+//    VkAttachmentDescription{
+//        .flags          = 0,
+//        .format         = convert_format(info.format),
+//        .samples        = convert_sample_count(info.samples),
+//        .loadOp         = convert_load_op(info.load_op),
+//        .storeOp        = convert_store_op(info.store_op),
+//        .stencilLoadOp  = convert_load_op(info.stencil_load_op),
+//        .stencilStoreOp = convert_store_op(info.stencil_store_op),
+//        .initialLayout  = convert_image_layout(info.initial_layout),
+//        .finalLayout    = convert_image_layout(info.final_layout)
+//    };
+//}
+
+VkRenderingAttachmentInfo vulkan_helpers::convert_colour_attachment(const Attachment& attachment)
 {
-    return
-    VkAttachmentDescription{
-        .flags          = 0,
-        .format         = convert_format(info.format),
-        .samples        = convert_sample_count(info.samples),
-        .loadOp         = convert_load_op(info.load_op),
-        .storeOp        = convert_store_op(info.store_op),
-        .stencilLoadOp  = convert_load_op(info.stencil_load_op),
-        .stencilStoreOp = convert_store_op(info.stencil_store_op),
-        .initialLayout  = convert_image_layout(info.initial_layout),
-        .finalLayout    = convert_image_layout(info.final_layout)
+    auto* vk_texture = static_cast<const VulkanTexture*>(attachment.texture);
+    const auto& vk_image_info = vk_texture->vk_image_info();
+
+    VkRenderingAttachmentInfo vk_info =
+    {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .pNext = nullptr,
+        .imageView = vk_image_info.view,
+        .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .resolveMode = VK_RESOLVE_MODE_NONE,
+        .resolveImageView = VK_NULL_HANDLE,
+        .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .loadOp = vulkan_helpers::convert_load_op(attachment.load_op),
+        .storeOp = vulkan_helpers::convert_store_op(attachment.store_op),
+        .clearValue =
+        {
+            .color =
+            {
+                attachment.colour_clear_value.r,
+                attachment.colour_clear_value.g,
+                attachment.colour_clear_value.b,
+                attachment.colour_clear_value.a
+            }
+        }
     };
+
+    return vk_info;
+}
+
+VkRenderingAttachmentInfo vulkan_helpers::convert_depthstencil_attachment(const Attachment& attachment)
+{
+    auto* vk_texture = static_cast<const VulkanTexture*>(attachment.texture);
+    const auto& vk_image_info = vk_texture->vk_image_info();
+
+    VkRenderingAttachmentInfo vk_info =
+    {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .pNext = nullptr,
+        .imageView = vk_image_info.view,
+        .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+        .resolveMode = VK_RESOLVE_MODE_NONE,
+        .resolveImageView = VK_NULL_HANDLE,
+        .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .loadOp = vulkan_helpers::convert_load_op(attachment.load_op),
+        .storeOp = vulkan_helpers::convert_store_op(attachment.store_op),
+        .clearValue =
+        {
+            .depthStencil =
+            {
+                .depth = attachment.depth_stencil_clear.depth,
+                .stencil = attachment.depth_stencil_clear.stencil
+            }
+        }
+    };
+
+    return vk_info;
+}
+
+void vulkan_helpers::convert_colour_attachments(std::span<const Attachment> in_rend, std::span<VkRenderingAttachmentInfo> out_vk)
+{
+    for (int i = 0; i < in_rend.size(); ++i)
+    {
+        if (in_rend[i].texture == nullptr)
+        {
+            continue;
+        }
+
+        out_vk[i] = vulkan_helpers::convert_colour_attachment(in_rend[i]);
+    }
 }
 
 VkFormat vulkan_helpers::convert_format(Format format)

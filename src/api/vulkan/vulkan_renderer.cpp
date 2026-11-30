@@ -21,7 +21,6 @@
 #include "rend/api/vulkan/vulkan_image_info.h"
 #include "rend/api/vulkan/vulkan_pipeline.h"
 #include "rend/api/vulkan/vulkan_pipeline_layout.h"
-#include "rend/api/vulkan/vulkan_render_pass.h"
 #include "rend/api/vulkan/vulkan_shader.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 
@@ -33,11 +32,11 @@
 #include "rend/core/draw_item.h"
 #include "rend/core/draw_pass.h"
 #include "rend/core/frame.h"
-#include "rend/core/framebuffer.h"
 #include "rend/core/gpu_buffer.h"
 #include "rend/core/gpu_texture.h"
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_manager.h"
+#include "rend/core/logging/log_helper_funcs.h"
 #include "rend/core/material.h"
 #include "rend/core/mesh.h"
 #include "rend/core/pipeline.h"
@@ -45,12 +44,12 @@
 #include "rend/core/rend.h"
 #include "rend/core/rend_defs.h"
 #include "rend/core/renderer.h"
+#include "rend/core/render_graph.h"
 #include "rend/core/render_pass.h"
-#include "rend/core/render_strategy.h"
+#include "rend/core/rend_constants.h"
 #include "rend/core/rend_object.h"
 #include "rend/core/shader.h"
 #include "rend/core/shader_set.h"
-#include "rend/core/sub_pass.h"
 #include "rend/core/texture_info.h"
 #include "rend/core/view.h"
 #include "rend/core/window.h"
@@ -72,8 +71,7 @@
 
 using namespace rend;
 
-using DrawItemsByStrategy = std::unordered_map<RenderStrategy*, std::vector<DrawItem*>>;
-using DrawItemsByView = std::unordered_map<View*, DrawItemsByStrategy>;
+using DrawItemsByMaterial = std::unordered_map<MaterialHandle, std::vector<DrawItem*>>;
 
 namespace
 {
@@ -304,6 +302,8 @@ void VulkanRenderer::start_frame(void)
         }
     }
 
+    frame_res.backbuffer_texture = &_swapchain->get_backbuffer(frame_res.acquire.image_idx);
+
     // Release staging buffers from previous usage of this FrameData
     for(auto* staging_buffer : frame_res.staging_buffers_used)
     {
@@ -319,6 +319,11 @@ void VulkanRenderer::start_frame(void)
     auto* draw_cmd = static_cast<VulkanCommandBuffer*>(frame_res.draw_cmd);
     draw_cmd->reset();
     draw_cmd->begin();
+
+    for (auto& render_graph : m_render_graphs)
+    {
+        render_graph.on_frame_begin();
+    }
 }
 
 void VulkanRenderer::end_frame(void)
@@ -339,7 +344,13 @@ void VulkanRenderer::end_frame(void)
     }
 
     auto* draw_cmd = static_cast<VulkanCommandBuffer*>(frame_res.draw_cmd);
-    _process_draw_items();
+
+    // TODO: Prototype code, replace with graph dependency scheduling.
+    for (auto& render_graph : m_render_graphs)
+    {
+        render_graph.execute(frame_res);
+    }
+
     draw_cmd->end();
 
     _device_context->queue_submit(
@@ -518,37 +529,18 @@ Swapchain* VulkanRenderer::get_swapchain(void) const
     return _swapchain;
 }
 
-RenderPass* VulkanRenderer::get_render_pass(const std::string& name) const
-{
-    for(const RenderPass& render_pass : _render_passes)
-    {
-        if(render_pass.name() == name)
-        {
-            return const_cast<RenderPass*>(&render_pass);
-        }
-    }
-
-    return nullptr;
-}
-
-RenderStrategy* VulkanRenderer::get_render_strategy(const std::string& name) const
-{
-    for(const RenderStrategy& render_strategy : _render_strategies)
-    {
-        if(render_strategy.name() == name)
-        {
-            return const_cast<RenderStrategy*>(&render_strategy);
-        }
-    }
-
-    return nullptr;
-}
-
 GPUTexture* VulkanRenderer::get_texture(const std::string& name) const
 {
+    if (name == constants::C_BACKBUFFER_NAME)
+    {
+        auto& frame_resources = _frame_datas[_current_frame];
+        auto* backbuffer = frame_resources.find_render_target(name);
+        return backbuffer;
+    }
+
     for(const GPUTexture& texture : _textures)
     {
-        if(texture.name() == name)
+        if (texture.name() == name)
         {
             return const_cast<GPUTexture*>(&texture);
         }
@@ -574,127 +566,123 @@ void VulkanRenderer::_process_pre_render_tasks(void)
     }
 }
 
-DrawItemsByView VulkanRenderer::_group_draw_items(void)
-{
-    DrawItemsByView grouped;
+//DrawItemsByMaterial VulkanRenderer::_group_draw_items(void)
+//{
+//    DrawItemsByMaterial grouped;
+//
+//    for (auto& draw_item : _draw_items)
+//    {
+//        auto material_handle = draw_item.material->rend_handle();
+//        grouped[material_handle].push_back(&draw_item);
+//    }
+//
+//    return grouped;
+//}
 
-    for (auto& draw_item : _draw_items)
-    {
-        auto* strategy = draw_item.material->get_material_info().render_strategy;
-        grouped[draw_item.view][strategy].push_back(&draw_item);
-
-        //Material* mat = draw_item.material;
-        //View* view = draw_item.view;
-
-        //sorted_items[view][mat->get_material_info().render_strategy].push_back(&_draw_item);
-    }
-
-    return grouped;
-}
-
-void VulkanRenderer::_process_draw_pass(FrameData& frame_res, DrawPass& draw_pass, View& view, PerPassData& ppd, std::span<DrawItem* const> draw_items)
-{
-    CommandBuffer* cmd = frame_res.draw_cmd;
-
-    draw_pass.begin(*cmd, ppd);
-
-    for (auto& subpass : draw_pass.get_subpasses())
-    {
-        const auto& shader_set = subpass.get_pipeline().get_shader_set();
-        const auto& pipeline_layout = shader_set.get_pipeline_layout();
-
-        auto& view_descriptor_set = view.get_descriptor_set();
-        if (&view_descriptor_set != frame_res.current_view_set)
-        {
-            // Bind the per-frame data
-            frame_res.current_view_set = &view_descriptor_set;
-            cmd->bind_descriptor_sets(PipelineBindPoint::GRAPHICS, pipeline_layout, { &view_descriptor_set });
-        }
-
-        // Draw all items
-        for (auto* draw_item : draw_items)
-        {
-            Material* mat = draw_item->material;
-            auto& material_set = mat->get_descriptor_set();
-            if (&material_set != frame_res.current_material_set)
-            {
-                // New material, bind descriptor set
-                frame_res.current_material_set = &material_set;
-                cmd->bind_descriptor_sets(PipelineBindPoint::GRAPHICS, pipeline_layout, { &material_set });
-            }
-
-            cmd->push_constant(pipeline_layout, draw_item->per_draw_data.stages, 0, draw_item->per_draw_data.bytes, draw_item->per_draw_data.data);
-
-            Mesh* mesh = draw_item->mesh;
-            GPUBuffer* vertex_buffer = mesh->get_vertex_buffer();
-            GPUBuffer* index_buffer = mesh->get_index_buffer();
-
-            cmd->bind_vertex_buffer(*vertex_buffer);
-
-            if (index_buffer != nullptr)
-            {
-                cmd->bind_index_buffer(*index_buffer);
-                cmd->draw_indexed(index_buffer->elements_count(), 1, 0, 0, 0);
-            }
-            else
-            {
-                cmd->draw(vertex_buffer->elements_count(), 1, 0, 0);
-            }
-        }
-
-        draw_pass.next_subpass(*cmd);
-    }
-
-    draw_pass.end(*cmd);
-}
+//void VulkanRenderer::_process_draw_pass(CommandBuffer& cmd, const DrawPass& draw_pass, PerPassData& per_pass_data, std::span<DrawItem* const> draw_items)
+//{
+//    //core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "RENDERER | Begin draw pass (" + draw_pass.name() + ") with params: " + core::logging::to_string(per_pass_data));
+//    const auto& pipeline_layout = draw_pass.get_shader_set().get_pipeline_layout();
+//
+//    cmd.begin_render(per_pass_data);
+//
+//    // Draw all items
+//    for (auto* draw_item : draw_items)
+//    {
+//        cmd.push_constant(pipeline_layout, draw_item->per_draw_data.stages, 0, draw_item->per_draw_data.bytes, draw_item->per_draw_data.data);
+//
+//        Mesh* mesh = draw_item->mesh;
+//        GPUBuffer* vertex_buffer = mesh->get_vertex_buffer();
+//        GPUBuffer* index_buffer = mesh->get_index_buffer();
+//
+//        cmd.bind_vertex_buffer(*vertex_buffer);
+//
+//        if (index_buffer != nullptr)
+//        {
+//            cmd.bind_index_buffer(*index_buffer);
+//            cmd.draw_indexed(index_buffer->elements_count(), 1, 0, 0, 0);
+//        }
+//        else
+//        {
+//            cmd.draw(vertex_buffer->elements_count(), 1, 0, 0);
+//        }
+//    }
+//
+//    cmd.end_render();
+//}
 
 // TODO: All this is prototype code and needs to be refactored once we get to making a scene graph
-void VulkanRenderer::_process_draw_items(void)
-{
-    FrameData& frame_res = _frame_datas[_current_frame];
-    CommandBuffer* cmd = frame_res.draw_cmd;
-
-    const ViewportInfo vp_info =
-    {
-        .x = 0,
-        .y = 0,
-        .width = static_cast<float>(_swapchain->get_extent().width),
-        .height = static_cast<float>(_swapchain->get_extent().height),
-        .min_depth = 0.0f,
-        .max_depth = 1.0f
-    };
-
-    //ViewportInfo sc_info = vp_info;
-
-    RenderArea render_area =
-    {
-       .w = static_cast<uint32_t>(vp_info.width),
-       .h = static_cast<uint32_t>(vp_info.height)
-    };
-
-    cmd->set_viewport({ vp_info });
-    cmd->set_scissor({ vp_info });
-
-    const auto grouped_items = _group_draw_items();
-
-    for (const auto& [view, strategies] : grouped_items)
-    {
-        frame_res.current_view_set = nullptr;
-        frame_res.current_material_set = nullptr;
-
-        for (const auto& [strategy, items] : strategies)
-        {
-            for(auto& draw_pass : strategy->get_draw_passes())
-            {
-                auto* framebuffer = frame_res.find_framebuffer(draw_pass.get_named_framebuffer());
-                PerPassData ppd = _create_per_pass_data(*framebuffer, draw_pass.get_colour_clear(), draw_pass.get_depth_stencil_clear(), render_area);
-                _process_draw_pass(frame_res, draw_pass, *view, ppd, items);
-            }
-        }
-    }
-
-    _draw_items.clear();
-}
+//void VulkanRenderer::_process_draw_items(void)
+//{
+//    FrameData& frame_res = _frame_datas[_current_frame];
+//    CommandBuffer* cmd = frame_res.draw_cmd;
+//
+//    const ViewportInfo vp_info =
+//    {
+//        .x = 0,
+//        .y = 0,
+//        .width = static_cast<float>(_swapchain->get_extent().width),
+//        .height = static_cast<float>(_swapchain->get_extent().height),
+//        .min_depth = 0.0f,
+//        .max_depth = 1.0f
+//    };
+//
+//
+//    cmd->set_viewport({ vp_info });
+//    cmd->set_scissor({ vp_info });
+//
+//    const auto grouped_items = _group_draw_items();
+//
+//    frame_res.current_view_set = nullptr;
+//    frame_res.current_material_set = nullptr;
+//
+//
+//    for (const auto& [material_handle, draw_items] : grouped_items)
+//    {
+//        if (draw_items.empty())
+//        {
+//            continue;
+//        }
+//
+//        auto* mat = draw_items.front()->material;
+//        auto* view = draw_items.front()->view;
+//        auto draw_passes = mat->get_draw_passes();
+//
+//        const auto& pipeline_layout = draw_passes.front()->get_shader_set().get_pipeline_layout();
+//
+//        if (draw_passes.empty())
+//        {
+//            continue;
+//        }
+//
+//        auto& view_descriptor_set = view->get_descriptor_set();
+//
+//        if (&view_descriptor_set != frame_res.current_view_set)
+//        {
+//            // Bind the per-frame data
+//            frame_res.current_view_set = &view_descriptor_set;
+//            cmd->bind_descriptor_sets(PipelineBindPoint::GRAPHICS, pipeline_layout, { &view_descriptor_set });
+//        }
+//
+//        // Bind the material descriptors
+//        //auto& material_set = mat->get_descriptor_set();
+//
+//        //if (&material_set != frame_res.current_material_set)
+//        //{
+//        //    // New material, bind descriptor set
+//        //    frame_res.current_material_set = &material_set;
+//        //    cmd->bind_descriptor_sets(PipelineBindPoint::GRAPHICS, pipeline_layout, { &material_set });
+//        //}
+//
+//        for (const auto* draw_pass : draw_passes)
+//        {
+//            //PerPassData per_pass_data = _create_per_pass_data(*draw_pass, frame_res)
+//            _process_draw_pass(*cmd, *draw_pass, per_pass_data, draw_items);
+//        }
+//    }
+//
+//    _draw_items.clear();
+//}
 
 GPUBuffer* VulkanRenderer::create_buffer(const std::string& name, const BufferInfo& info)
 {

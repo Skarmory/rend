@@ -410,58 +410,49 @@ void VulkanCommandBuffer::end(void)
     _state = CommandBufferState::EXECUTABLE;
 }
 
-void VulkanCommandBuffer::begin_render_pass(const RenderPass& render_pass, const PerPassData& per_pass_data) const
+void VulkanCommandBuffer::begin_render(const PerPassData& per_pass_data)
 {
-    std::array<VkClearValue, 2> vk_clear_values;
-    vk_clear_values[0].color = { { per_pass_data.colour_clear.r, per_pass_data.colour_clear.g, per_pass_data.colour_clear.b, per_pass_data.colour_clear.a } };
-    vk_clear_values[1].depthStencil = { .depth = per_pass_data.depth_clear.depth, .stencil = per_pass_data.depth_clear.stencil };
+    std::array<VkRenderingAttachmentInfo, rend::constants::max_framebuffer_attachments> vk_colour_attachments{};
+    vulkan_helpers::convert_colour_attachments(per_pass_data.colour_attachments, vk_colour_attachments);
+    VkRenderingAttachmentInfo vk_depth_attachment{};
 
-    VkRect2D vk_render_area{};
-    vk_render_area.extent.width  = per_pass_data.render_area.w;
-    vk_render_area.extent.height = per_pass_data.render_area.h;
-
-    std::array<VkImageView, rend::constants::max_framebuffer_attachments> vk_image_views;
-    for(size_t i = 0; i < per_pass_data.attachments_count; ++i)
+    VkRenderingInfo vk_rendering_info =
     {
-        const auto& image_info = static_cast<const VulkanTexture*>(per_pass_data.attachments[i])->vk_image_info();
-        vk_image_views[i] = image_info.view;
-    }
-
-    VkRenderPassAttachmentBeginInfo attachment_begin_info =
-    {
-        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_ATTACHMENT_BEGIN_INFO,
+        .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
         .pNext = nullptr,
-        .attachmentCount = static_cast<uint32_t>(per_pass_data.attachments_count),
-        .pAttachments = vk_image_views.data()
+        .flags = 0,
+        .renderArea =
+        {
+            .offset = {.x = 0, .y = 0},
+            .extent = {.width = per_pass_data.render_area.w, .height = per_pass_data.render_area.h }
+        },
+        .layerCount = 1,
+        .viewMask = 0,
+        .colorAttachmentCount = per_pass_data.colour_attachment_count,
+        .pColorAttachments = vk_colour_attachments.data(),
+        .pDepthAttachment = nullptr,
+        .pStencilAttachment = nullptr
     };
 
-    // TODO Get clear values from Framebuffer per attachment
-    VkRenderPassBeginInfo vk_render_pass_begin_info{};
-    vk_render_pass_begin_info.sType           = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    vk_render_pass_begin_info.pNext           = &attachment_begin_info;
-    vk_render_pass_begin_info.renderPass      = static_cast<const VulkanRenderPass&>(render_pass).vk_handle();
-    vk_render_pass_begin_info.framebuffer     = static_cast<const VulkanFramebuffer*>(per_pass_data.framebuffer)->vk_handle();
-    vk_render_pass_begin_info.renderArea      = vk_render_area;
-    vk_render_pass_begin_info.clearValueCount = 2;
-    vk_render_pass_begin_info.pClearValues    = vk_clear_values.data();
+    if (per_pass_data.depth_attachment)
+    {
+        vk_depth_attachment = vulkan_helpers::convert_depthstencil_attachment(*per_pass_data.depth_attachment);
+        vk_rendering_info.pDepthAttachment = &vk_depth_attachment;
+        vk_rendering_info.pStencilAttachment = &vk_depth_attachment;
+    }
 
-    vkCmdBeginRenderPass(_vk_handle, &vk_render_pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBeginRendering(_vk_handle, &vk_rendering_info);
 }
 
-void VulkanCommandBuffer::end_render_pass(void) const
+void VulkanCommandBuffer::end_render(void)
 {
-    vkCmdEndRenderPass(_vk_handle);
-}
-
-void VulkanCommandBuffer::next_subpass(void) const
-{
-    vkCmdNextSubpass(_vk_handle, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdEndRendering(_vk_handle);
 }
 
 void VulkanCommandBuffer::pipeline_barrier(const PipelineBarrierInfo& info) const
 {
     const int C_BARRIERS_MAX = 64;
-    std::array<VkImageMemoryBarrier, C_BARRIERS_MAX> vk_image_memory_barriers;
+    std::array<VkImageMemoryBarrier, C_BARRIERS_MAX> vk_image_memory_barriers{};
     for(size_t barrier_idx{ 0 }; barrier_idx < info.image_memory_barrier_count; ++barrier_idx)
     {
         const auto& image_info = static_cast<VulkanTexture*>(info.image_memory_barriers[barrier_idx].image)->vk_image_info();

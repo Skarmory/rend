@@ -41,8 +41,7 @@ struct FramebufferInfo;
 class VulkanRenderer : public Renderer
 {
 
-using DrawItemsByStrategy = std::unordered_map<RenderStrategy*, std::vector<DrawItem*>>;
-using DrawItemsByView = std::unordered_map<View*, DrawItemsByStrategy>;
+using DrawItemsByMaterial = std::unordered_map<MaterialHandle, std::vector<DrawItem*>>;
 
 public:
     VulkanRenderer(void) = default;
@@ -70,8 +69,8 @@ public:
     [[nodiscard]] DescriptorSetLayout* get_descriptor_set_layout(const std::string& name) const override;
     [[nodiscard]] Pipeline*            get_pipeline(const std::string& name) const override;
     [[nodiscard]] Swapchain*           get_swapchain(void) const;
-    [[nodiscard]] RenderPass*          get_render_pass(const std::string& name) const override;
-    [[nodiscard]] RenderStrategy*      get_render_strategy(const std::string& name) const override;
+    //[[nodiscard]] RenderPass*          get_render_pass(const std::string& name) const override;
+    //[[nodiscard]] RenderStrategy*      get_render_strategy(const std::string& name) const override;
     [[nodiscard]] GPUTexture*          get_texture(const std::string& name) const override;
     [[nodiscard]] VulkanDeviceContext* device_context(void) const;
 
@@ -108,10 +107,9 @@ private:
     void _destroy_staging_buffer(VulkanBuffer* buffer);
 
     void            _process_pre_render_tasks(void);
-    DrawItemsByView _group_draw_items(void);
-    void            _process_draw_items(void);
+    //DrawItemsByMaterial _group_draw_items(void);
+    //void            _process_draw_items(void);
 
-    static void     _process_draw_pass(FrameData& frame_res, DrawPass& draw_pass, View& view, PerPassData& ppd, std::span<DrawItem* const> draw_items);
 
 private: // vars
     static const int _STAGING_BUFFERS_MAX = 8;

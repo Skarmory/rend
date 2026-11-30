@@ -17,6 +17,7 @@ class GPUBuffer;
 class GPUTexture;
 class Pipeline;
 class PipelineLayout;
+struct PerPassData;
 
 enum class CommandBufferState
 {
@@ -57,6 +58,8 @@ public:
     virtual void set_viewports(const std::vector<ViewportInfo>& viewports) = 0;
     virtual void set_scissor(const ViewportInfo& scissor) = 0;
     virtual void set_scissors(const std::vector<ViewportInfo>& scissors) = 0;
+    virtual void begin_render(const PerPassData& per_pass_data) = 0;
+    virtual void end_render(void) = 0;
 
 protected:
     const Pipeline* m_bound_pipeline{ nullptr };
