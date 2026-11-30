@@ -204,7 +204,7 @@ StatusCode Swapchain::_create(void)
         .depth = 0,
         .use_size_ratio = true,
         .size_ratio = SizeRatio::FULL,
-        .mips = 0,
+        .mips = 1,
         .layers = 1,
         .format = get_format(),
         .layout = ImageLayout::UNDEFINED,
