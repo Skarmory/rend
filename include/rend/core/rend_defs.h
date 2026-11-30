@@ -35,6 +35,7 @@ typedef HandleType CommandBufferHandle;
 typedef HandleType DescriptorPoolHandle;
 typedef HandleType DescriptorSetHandle;
 typedef HandleType DescriptorSetLayoutHandle;
+typedef HandleType DrawPassHandle;
 typedef HandleType PipelineLayoutHandle;
 typedef HandleType SubPassHandle;
 typedef HandleType MaterialHandle;
@@ -104,7 +105,9 @@ enum class Format
     R32G32B32_SFLOAT,
     R32G32_SFLOAT,
     D24_S8,
-    SWAPCHAIN
+    SWAPCHAIN,
+    COUNT,
+    INVALID = COUNT
 };
 
 const std::string FormatNames[] =
