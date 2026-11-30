@@ -159,7 +159,9 @@ PhysicalDevice::PhysicalDevice(const VulkanInstance& vk_instance, uint32_t physi
     _features.vk_1_1_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
     _features.vk_1_1_features.pNext = &_features.vk_1_2_features;
     _features.vk_1_2_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
-    _features.vk_1_2_features.pNext = nullptr;
+    _features.vk_1_2_features.pNext = &_features.vk_1_3_features;
+    _features.vk_1_3_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+    _features.vk_1_3_features.pNext = nullptr;
 
     VkPhysicalDeviceFeatures2 device_features =
     {
