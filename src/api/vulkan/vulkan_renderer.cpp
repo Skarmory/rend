@@ -113,6 +113,7 @@ void VulkanRenderer::initialise(const RendInitInfo& init_info)
     // Add required features
     vk_init_info->features.push_back(DeviceFeature::IMAGELESS_FRAMEBUFFER);
     vk_init_info->features.push_back(DeviceFeature::DYNAMIC_RENDERING);
+    vk_init_info->features.push_back(DeviceFeature::SYNCHRONIZATION2);
 
     // Add required extensions
 #if DEBUG

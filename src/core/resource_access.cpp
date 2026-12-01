@@ -1,0 +1,184 @@
+#include "rend/core/resource_access.h"
+
+#include <stdexcept>
+
+using namespace rend;
+
+ResourceAccessInfo rend::get_access_info(ResourceAccess resource_access)
+{
+    switch (resource_access)
+    {
+        case ResourceAccess::UNDEFINED:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_NONE,
+                .memory_accesses = MemoryAccess::NO_ACCESS,
+                .image_layout = ImageLayout::UNDEFINED,
+                .is_write = false
+            };
+
+        case ResourceAccess::COLOUR_ATTACHMENT_WRITE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
+                .memory_accesses = MemoryAccess::COLOUR_ATTACHMENT_WRITE,
+                .image_layout = ImageLayout::COLOUR_ATTACHMENT,
+                .is_write = true 
+            };
+
+        case ResourceAccess::COLOUR_ATTACHMENT_READ:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
+                .memory_accesses = MemoryAccess::COLOUR_ATTACHMENT_READ,
+                .image_layout = ImageLayout::COLOUR_ATTACHMENT,
+                .is_write = false
+            };
+
+        case ResourceAccess::COLOUR_ATTACHMENT_READ_WRITE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
+                .memory_accesses = MemoryAccess::COLOUR_ATTACHMENT_READ | MemoryAccess::COLOUR_ATTACHMENT_WRITE,
+                .image_layout = ImageLayout::COLOUR_ATTACHMENT,
+                .is_write = true 
+            };
+
+        case ResourceAccess::DEPTH_STENCIL_WRITE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_EARLY_FRAGMENT_TEST | PipelineStage::PIPELINE_STAGE_LATE_FRAGMENT_TEST,
+                .memory_accesses = MemoryAccess::DEPTH_STENCIL_ATTACHMENT_WRITE | MemoryAccess::DEPTH_STENCIL_ATTACHMENT_READ,
+                .image_layout = ImageLayout::DEPTH_STENCIL_ATTACHMENT,
+                .is_write = true 
+            };
+
+        case ResourceAccess::DEPTH_STENCIL_READ:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_EARLY_FRAGMENT_TEST | PipelineStage::PIPELINE_STAGE_LATE_FRAGMENT_TEST,
+                .memory_accesses = MemoryAccess::DEPTH_STENCIL_ATTACHMENT_READ,
+                .image_layout = ImageLayout::DEPTH_STENCIL_ATTACHMENT_READ_ONLY,
+                .is_write = false
+            };
+
+        case ResourceAccess::DEPTH_STENCIL_READ_WRITE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_EARLY_FRAGMENT_TEST | PipelineStage::PIPELINE_STAGE_LATE_FRAGMENT_TEST,
+                .memory_accesses = MemoryAccess::DEPTH_STENCIL_ATTACHMENT_READ | MemoryAccess::DEPTH_STENCIL_ATTACHMENT_WRITE,
+                .image_layout = ImageLayout::DEPTH_STENCIL_ATTACHMENT_READ_ONLY,
+                .is_write = false
+            };
+
+        case ResourceAccess::SAMPLED_VERTEX:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_VERTEX_SHADER,
+                .memory_accesses = MemoryAccess::SHADER_READ,
+                .image_layout = ImageLayout::SHADER_READ_ONLY,
+                .is_write = false
+            };
+
+        case ResourceAccess::SAMPLED_FRAGMENT:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_FRAGMENT_SHADER,
+                .memory_accesses = MemoryAccess::SHADER_READ,
+                .image_layout = ImageLayout::SHADER_READ_ONLY,
+                .is_write = false
+            };
+
+        case ResourceAccess::SAMPLED_COMPUTE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COMPUTE_SHADER,
+                .memory_accesses = MemoryAccess::SHADER_READ,
+                .image_layout = ImageLayout::SHADER_READ_ONLY,
+                .is_write = false
+            };
+
+        case ResourceAccess::STORAGE_READ_COMPUTE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COMPUTE_SHADER,
+                .memory_accesses = MemoryAccess::SHADER_READ,
+                .image_layout = ImageLayout::GENERAL,
+                .is_write = false
+            };
+
+        case ResourceAccess::STORAGE_WRITE_COMPUTE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COMPUTE_SHADER,
+                .memory_accesses = MemoryAccess::SHADER_WRITE,
+                .image_layout = ImageLayout::GENERAL,
+                .is_write = true 
+            };
+
+        case ResourceAccess::STORAGE_READ_WRITE_COMPUTE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COMPUTE_SHADER,
+                .memory_accesses = MemoryAccess::SHADER_READ | MemoryAccess::SHADER_WRITE,
+                .image_layout = ImageLayout::GENERAL,
+                .is_write = true 
+            };
+
+        case ResourceAccess::UNIFORM_READ_VERTEX:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_VERTEX_SHADER,
+                .memory_accesses = MemoryAccess::UNIFORM_READ,
+                .image_layout = ImageLayout::UNDEFINED,
+                .is_write = false
+            };
+
+        case ResourceAccess::UNIFORM_READ_FRAGMENT:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_FRAGMENT_SHADER,
+                .memory_accesses = MemoryAccess::UNIFORM_READ,
+                .image_layout = ImageLayout::UNDEFINED,
+                .is_write = false
+            };
+
+        case ResourceAccess::UNIFORM_READ_COMPUTE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COMPUTE_SHADER,
+                .memory_accesses = MemoryAccess::UNIFORM_READ,
+                .image_layout = ImageLayout::UNDEFINED,
+                .is_write = false
+            };
+
+        case ResourceAccess::TRANSFER_SRC:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_TRANSFER,
+                .memory_accesses = MemoryAccess::TRANSFER_READ,
+                .image_layout = ImageLayout::TRANSFER_SRC,
+                .is_write = false
+            };
+
+        case ResourceAccess::TRANSFER_DST:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_TRANSFER,
+                .memory_accesses = MemoryAccess::TRANSFER_WRITE,
+                .image_layout = ImageLayout::TRANSFER_DST,
+                .is_write = true 
+            };
+
+        case ResourceAccess::PRESENT:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_BOTTOM_OF_PIPE,
+                .memory_accesses = MemoryAccess::NO_ACCESS,
+                .image_layout = ImageLayout::PRESENT,
+                .is_write = false
+            };
+    }
+
+    throw std::runtime_error("Unexpected ResourceAccess type: COUNT");
+}

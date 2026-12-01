@@ -261,10 +261,10 @@ void VulkanCommandBuffer::transition_image(
     image_memory_barrier.image = &texture;
     image_memory_barrier.mip_level_count = mips;
     image_memory_barrier.layers_count = layers;
+    image_memory_barrier.src_stages = src_stages;
+    image_memory_barrier.dst_stages = dst_stages;
 
     PipelineBarrierInfo barrier_info{};
-    barrier_info.src_stages = src_stages;
-    barrier_info.dst_stages = dst_stages;
     barrier_info.image_memory_barriers = &image_memory_barrier;
     barrier_info.image_memory_barrier_count = 1;
 
@@ -459,39 +459,50 @@ void VulkanCommandBuffer::end_render(void)
 void VulkanCommandBuffer::pipeline_barrier(const PipelineBarrierInfo& info) const
 {
     const int C_BARRIERS_MAX = 64;
-    std::array<VkImageMemoryBarrier, C_BARRIERS_MAX> vk_image_memory_barriers{};
+    std::array<VkImageMemoryBarrier2, C_BARRIERS_MAX> vk_image_memory_barriers{};
+
     for(size_t barrier_idx{ 0 }; barrier_idx < info.image_memory_barrier_count; ++barrier_idx)
     {
         const auto* texture = static_cast<VulkanTexture*>(info.image_memory_barriers[barrier_idx].image);
         const auto& image_info = texture->vk_image_info();
         const VkImageAspectFlags aspect_mask = vulkan_helpers::find_image_aspects(vulkan_helpers::convert_format(texture->format()));
 
-        vk_image_memory_barriers[barrier_idx].sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        vk_image_memory_barriers[barrier_idx].pNext               = nullptr;
-        vk_image_memory_barriers[barrier_idx].srcAccessMask       = vulkan_helpers::convert_memory_accesses(info.image_memory_barriers[barrier_idx].src_accesses);
-        vk_image_memory_barriers[barrier_idx].dstAccessMask       = vulkan_helpers::convert_memory_accesses(info.image_memory_barriers[barrier_idx].dst_accesses);
-        vk_image_memory_barriers[barrier_idx].oldLayout           = vulkan_helpers::convert_image_layout(info.image_memory_barriers[barrier_idx].old_layout);
-        vk_image_memory_barriers[barrier_idx].newLayout           = vulkan_helpers::convert_image_layout(info.image_memory_barriers[barrier_idx].new_layout);
-        vk_image_memory_barriers[barrier_idx].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        vk_image_memory_barriers[barrier_idx].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        vk_image_memory_barriers[barrier_idx].image               = image_info.image;
-        vk_image_memory_barriers[barrier_idx].subresourceRange    =
+        ImageMemoryBarrier& rend_barrier = info.image_memory_barriers[barrier_idx];
+        VkImageMemoryBarrier2& vk_barrier = vk_image_memory_barriers[barrier_idx];
+
+        vk_barrier.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+        vk_barrier.pNext               = nullptr;
+        vk_barrier.srcStageMask        = vulkan_helpers::convert_pipeline_stages(rend_barrier.src_stages);
+        vk_barrier.dstStageMask        = vulkan_helpers::convert_pipeline_stages(rend_barrier.dst_stages);
+        vk_barrier.srcAccessMask       = vulkan_helpers::convert_memory_accesses(rend_barrier.src_accesses);
+        vk_barrier.dstAccessMask       = vulkan_helpers::convert_memory_accesses(rend_barrier.dst_accesses);
+        vk_barrier.oldLayout           = vulkan_helpers::convert_image_layout(rend_barrier.old_layout);
+        vk_barrier.newLayout           = vulkan_helpers::convert_image_layout(rend_barrier.new_layout);
+        vk_barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        vk_barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        vk_barrier.image               = image_info.image;
+        vk_barrier.subresourceRange    =
         {
             .aspectMask     = aspect_mask,
-            .baseMipLevel   = info.image_memory_barriers[barrier_idx].base_mip_level,
-            .levelCount     = info.image_memory_barriers[barrier_idx].mip_level_count,
-            .baseArrayLayer = info.image_memory_barriers[barrier_idx].base_layer,
-            .layerCount     = info.image_memory_barriers[barrier_idx].layers_count
+            .baseMipLevel   = rend_barrier.base_mip_level,
+            .levelCount     = rend_barrier.mip_level_count,
+            .baseArrayLayer = rend_barrier.base_layer,
+            .layerCount     = rend_barrier.layers_count
         };
     }
 
-    vkCmdPipelineBarrier(
-       _vk_handle,
-       vulkan_helpers::convert_pipeline_stages(info.src_stages),
-       vulkan_helpers::convert_pipeline_stages(info.dst_stages),
-       VK_DEPENDENCY_BY_REGION_BIT,
-       0, nullptr,
-       0, nullptr,
-       info.image_memory_barrier_count, vk_image_memory_barriers.data()
-    );
+    VkDependencyInfo dependency_info =
+    {
+        .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+        .pNext = nullptr,
+        .dependencyFlags = 0,
+        .memoryBarrierCount = 0,
+        .pMemoryBarriers = nullptr,
+        .bufferMemoryBarrierCount = 0,
+        .pBufferMemoryBarriers = nullptr,
+        .imageMemoryBarrierCount = info.image_memory_barrier_count,
+        .pImageMemoryBarriers = vk_image_memory_barriers.data()
+    };
+
+    vkCmdPipelineBarrier2(_vk_handle, &dependency_info);
 }
