@@ -172,7 +172,8 @@ void VulkanRenderer::initialise(const RendInitInfo& init_info)
         std::string name{};
 
         name = name_prefix + " load semaphore";
-        _frame_datas[idx].load_sem = new Semaphore(name, *_device_context, VK_PIPELINE_STAGE_TRANSFER_BIT);
+        // The draw reads vertex/index buffers copied by the load submit, so it must wait at vertex input too.
+        _frame_datas[idx].load_sem = new Semaphore(name, *_device_context, VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT);
 
         name = name_prefix + " submit fence";
         _frame_datas[idx].submit_fen = new Fence(name, true, *_device_context);
