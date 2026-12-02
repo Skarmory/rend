@@ -2,7 +2,6 @@
 
 #include "rend/core/renderer.h"
 #include "rend/core/render_pass.h"
-#include "rend/core/sub_pass.h"
 
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_helper_funcs.h"

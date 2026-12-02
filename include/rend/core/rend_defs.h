@@ -27,8 +27,6 @@ typedef HandleType TextureViewHandle;
 typedef HandleType SamplerHandle;
 typedef HandleType ShaderHandle;
 typedef HandleType ShaderSetHandle;
-typedef HandleType FramebufferHandle;
-typedef HandleType RenderPassHandle;
 typedef HandleType PipelineHandle;
 typedef HandleType CommandPoolHandle;
 typedef HandleType CommandBufferHandle;
@@ -37,7 +35,6 @@ typedef HandleType DescriptorSetHandle;
 typedef HandleType DescriptorSetLayoutHandle;
 typedef HandleType DrawPassHandle;
 typedef HandleType PipelineLayoutHandle;
-typedef HandleType SubPassHandle;
 typedef HandleType MaterialHandle;
 typedef HandleType MeshHandle;
 typedef BufferHandle VertexBufferHandle;
@@ -554,18 +551,6 @@ struct Synchronisation
     PipelineStages stages;
     MemoryAccesses accesses;
 };
-
-//struct AttachmentInfo
-//{
-//    Format      format{ Format::R8G8B8A8 };
-//    MSAASamples samples{ MSAASamples::MSAA_1X };
-//    LoadOp      load_op{ LoadOp::DONT_CARE };
-//    StoreOp     store_op{ StoreOp::DONT_CARE };
-//    LoadOp      stencil_load_op{ LoadOp::DONT_CARE };
-//    StoreOp     stencil_store_op{ StoreOp::DONT_CARE };
-//    ImageLayout initial_layout{ ImageLayout::UNDEFINED };
-//    ImageLayout final_layout{ ImageLayout::UNDEFINED };
-//};
 
 struct PushConstantRange
 {

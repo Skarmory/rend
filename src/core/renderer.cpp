@@ -105,25 +105,6 @@ DrawPass* Renderer::create_draw_pass(const std::string& name, const DrawPassInfo
 
 Material* Renderer::create_material(const std::string& name, const MaterialInfo& info)
 {
-    //std::stringstream ss;
-    //ss << "Material " << name << " descriptor set";
-
-    // TODO: sort out multiple draw passes and multiple subpasses
-    //auto* draw_pass = info.render_strategy->get_draw_passes()[0];
-    //auto* subpass = draw_pass->get_subpasses()[0];
-
-    //DescriptorSetInfo ds_info{};
-    //ds_info.layout = &subpass->get_shader_set().get_descriptor_set_layout(DescriptorFrequency::MATERIAL);
-    //ds_info.set    = DescriptorFrequency::MATERIAL;
-
-    //auto* descriptor_set = static_cast<VulkanDescriptorSet*>(create_descriptor_set(ss.str(), ds_info));
-
-    //if(info.albedo_texture != nullptr)
-    //{
-    //    descriptor_set->add_texture_binding((int)MaterialBindingSlot::ALBEDO, info.albedo_texture);
-    //}
-
-    //write_descriptor_bindings(descriptor_set);
 
     auto rend_handle = _materials.allocate(name, info);
     auto* material = _materials.get(rend_handle);

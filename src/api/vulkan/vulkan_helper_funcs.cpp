@@ -105,22 +105,6 @@ VkImageAspectFlags vulkan_helpers::find_image_aspects(VkFormat format)
     return flags;
 }
 
-//VkAttachmentDescription vulkan_helpers::convert_attachment_description(const AttachmentInfo& info)
-//{
-//    return
-//    VkAttachmentDescription{
-//        .flags          = 0,
-//        .format         = convert_format(info.format),
-//        .samples        = convert_sample_count(info.samples),
-//        .loadOp         = convert_load_op(info.load_op),
-//        .storeOp        = convert_store_op(info.store_op),
-//        .stencilLoadOp  = convert_load_op(info.stencil_load_op),
-//        .stencilStoreOp = convert_store_op(info.stencil_store_op),
-//        .initialLayout  = convert_image_layout(info.initial_layout),
-//        .finalLayout    = convert_image_layout(info.final_layout)
-//    };
-//}
-
 VkRenderingAttachmentInfo vulkan_helpers::convert_colour_attachment(const Attachment& attachment)
 {
     auto* vk_texture = static_cast<const VulkanTexture*>(attachment.texture);
@@ -1196,30 +1180,6 @@ VkDescriptorPoolCreateInfo vulkan_helpers::gen_descriptor_pool_create_info(void)
     VkDescriptorPoolCreateInfo info =
     {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = 0
-    };
-
-    return info;
-}
-
-VkFramebufferCreateInfo vulkan_helpers::gen_framebuffer_create_info(void)
-{
-    VkFramebufferCreateInfo info =
-    {
-        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = 0
-    };
-
-    return info;
-}
-
-VkRenderPassCreateInfo vulkan_helpers::gen_render_pass_create_info(void)
-{
-    VkRenderPassCreateInfo info =
-    {
-        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
         .pNext = nullptr,
         .flags = 0
     };

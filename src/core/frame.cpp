@@ -1,6 +1,5 @@
 #include "rend/core/frame.h"
 
-#include "rend/core/framebuffer.h"
 #include "rend/core/gpu_texture.h"
 #include "rend/core/rend_constants.h"
 
@@ -23,17 +22,3 @@ GPUTexture* FrameData::find_render_target(const std::string& name) const
 
     return nullptr;
 }
-
-//Framebuffer* FrameData::find_framebuffer(const std::string& name) const
-//{
-//    for(const auto& framebuffer : framebuffers)
-//    {
-//        if(framebuffer->name() == name)
-//        {
-//            return framebuffer;
-//        }
-//    }
-//
-//    return nullptr;
-//}
-

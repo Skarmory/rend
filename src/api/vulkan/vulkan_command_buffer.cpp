@@ -2,11 +2,9 @@
 
 #include "rend/api/vulkan/vulkan_buffer.h"
 #include "rend/api/vulkan/vulkan_descriptor_set.h"
-#include "rend/api/vulkan/vulkan_framebuffer.h"
 #include "rend/api/vulkan/vulkan_helper_funcs.h"
 #include "rend/api/vulkan/vulkan_pipeline.h"
 #include "rend/api/vulkan/vulkan_pipeline_layout.h"
-#include "rend/api/vulkan/vulkan_render_pass.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 
 #include "rend/api/vulkan/vulkan_buffer_info.h"

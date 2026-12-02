@@ -14,7 +14,6 @@
 //class DescriptorSet;
 //struct DescriptorSetInfo;
 //struct DescriptorSetLayoutInfo;
-//struct FramebufferInfo;
 //
 //class DeviceContext
 //{

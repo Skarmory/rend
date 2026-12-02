@@ -19,7 +19,6 @@ VkImageType             find_image_type(VkExtent3D extent);
 VkImageViewType         find_image_view_type(VkImageType image_type, bool array, bool cube);
 VkImageAspectFlags      find_image_aspects(VkFormat format);
 
-//VkAttachmentDescription convert_attachment_description(const AttachmentInfo& info);
 VkRenderingAttachmentInfo convert_colour_attachment(const Attachment& attachment);
 VkRenderingAttachmentInfo convert_depthstencil_attachment(const Attachment& attachment);
 void                    convert_colour_attachments(std::span<const Attachment> in_rend, std::span<VkRenderingAttachmentInfo> out_vk);
@@ -87,8 +86,6 @@ VkFenceCreateInfo                      gen_fence_create_info(void);
 VkSemaphoreCreateInfo                  gen_semaphore_create_info(void);
 VkDescriptorSetLayoutCreateInfo        gen_descriptor_set_layout_create_info(void);
 VkDescriptorPoolCreateInfo             gen_descriptor_pool_create_info(void);
-VkFramebufferCreateInfo                gen_framebuffer_create_info(void);
-VkRenderPassCreateInfo                 gen_render_pass_create_info(void);
 VkSwapchainCreateInfoKHR               gen_swapchain_create_info(void);
 
 const char* stringify(VkImageLayout layout);

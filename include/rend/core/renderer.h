@@ -28,7 +28,6 @@ namespace rend
 
 class DescriptorSet;
 class DescriptorSetLayout;
-class Framebuffer;
 class GPUBuffer;
 class GPUTexture;
 class Pipeline;
@@ -38,7 +37,6 @@ class Window;
 struct BufferInfo;
 struct DescriptorSetLayoutInfo;
 struct DrawPassInfo;
-struct FramebufferInfo;
 struct PipelineInfo;
 struct PipelineLayoutInfo;
 struct RenderPassInfo;
@@ -136,4 +134,3 @@ protected:
 }
 
 #endif
-

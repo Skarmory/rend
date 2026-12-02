@@ -13,7 +13,6 @@ namespace rend
 {
 
 class DescriptorSet;
-class Framebuffer;
 class GPUBuffer;
 class Material;
 class Mesh;
@@ -46,11 +45,6 @@ struct AttachmentInfo
 
 struct PerPassData
 {
-    //const Framebuffer* framebuffer{ nullptr };
-    //const GPUTexture*  attachments[rend::constants::max_framebuffer_attachments];
-    //size_t             attachments_count{ 0 };
-    //ColourClear        colour_clear;
-    //DepthStencilClear  depth_clear;
 
     RenderArea render_area;
     std::array<Attachment, constants::max_framebuffer_attachments> colour_attachments;

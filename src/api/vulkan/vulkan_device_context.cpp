@@ -4,7 +4,6 @@
 #include "rend/core/descriptor_set_layout.h"
 #include "rend/core/descriptor_set_layout_binding.h"
 #include "rend/core/descriptor_update_rate.h"
-#include "rend/core/framebuffer.h"
 #include "rend/core/gpu_buffer.h"
 #include "rend/core/pipeline.h"
 #include "rend/core/pipeline_layout.h"
@@ -27,7 +26,6 @@
 #include "rend/api/vulkan/vulkan_helper_funcs.h"
 #include "rend/api/vulkan/vulkan_instance.h"
 #include "rend/api/vulkan/vulkan_pipeline_layout.h"
-#include "rend/api/vulkan/vulkan_render_pass.h"
 #include "rend/api/vulkan/vulkan_shader.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 
@@ -231,230 +229,6 @@ VkShaderModule VulkanDeviceContext::create_shader(const void* code, const size_t
     VkShaderModule vk_module = _logical_device->create_shader_module(info);
     return vk_module;
 }
-
-//VkFramebuffer VulkanDeviceContext::create_framebuffer(const FramebufferInfo& info)
-//{
-//    //VkImageView vk_image_views[rend::constants::max_framebuffer_attachments];
-//    size_t attachment_count = info.render_targets.size();
-//
-//    std::array<VkFramebufferAttachmentImageInfo, rend::constants::max_framebuffer_attachments> vk_attachment_image_info{};
-//    std::array<VkFormat, rend::constants::max_framebuffer_attachments> formats{};
-//
-//    for(size_t idx = 0; idx < attachment_count; ++idx)
-//    {
-//        //auto* vk_rt = static_cast<VulkanTexture*>(info.render_targets[idx]);
-//        //vk_image_views[idx] = vk_rt->vk_image_info().view;
-//
-//        const auto& texture_info = info.render_targets[idx];
-//
-//        formats[idx] = vulkan_helpers::convert_format(texture_info.format);
-//
-//        vk_attachment_image_info[idx] =
-//        {
-//            .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_ATTACHMENT_IMAGE_INFO,
-//            .pNext = nullptr,
-//            .flags = 0,
-//            .usage = vulkan_helpers::convert_image_usage_flags(texture_info.usage),
-//            .width = texture_info.width,
-//            .height = texture_info.height,
-//            .layerCount = texture_info.layers,
-//            .viewFormatCount = 1,
-//            .pViewFormats = &formats[idx]
-//        };
-//    }
-//
-//    //if(info.depth_target)
-//    //{
-//    //    //auto* vk_dt = static_cast<VulkanTexture*>(info.depth_target);
-//    //    //vk_image_views[attachment_count] = vk_dt->vk_image_info().view;
-//    //    vk_attachment_image_info[attachment_count] =
-//    //    {
-//    //        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_ATTACHMENT_IMAGE_INFO,
-//    //        .pNext = nullptr,
-//    //        .flags = 0,
-//    //        .usage = vulkan_helpers::convert_image_usage_flags(info.depth_target->usage),
-//    //        .width = info.depth_target->width,
-//    //        .height = info.depth_target->height,
-//    //        .layerCount = info.depth_target->layers,
-//    //        .viewFormatCount = 0,
-//    //        .pViewFormats = nullptr
-//    //    };
-//
-//    //    ++attachment_count;
-//    //}
-//
-//    VkFramebufferAttachmentsCreateInfo vk_framebuffer_attachments_create_info =
-//    {
-//        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_ATTACHMENTS_CREATE_INFO,
-//        .pNext = nullptr,
-//        .attachmentImageInfoCount = static_cast<uint32_t>(attachment_count),
-//        .pAttachmentImageInfos = vk_attachment_image_info.data()
-//    };
-//
-//    VkFramebufferCreateInfo create_info = vulkan_helpers::gen_framebuffer_create_info();
-//    create_info.pNext           = &vk_framebuffer_attachments_create_info;
-//    create_info.flags           = VK_FRAMEBUFFER_CREATE_IMAGELESS_BIT;
-//    create_info.renderPass      = static_cast<VulkanRenderPass*>(info.render_pass)->vk_handle();
-//    create_info.attachmentCount = static_cast<uint32_t>(attachment_count);
-//    //create_info.pAttachments    = vk_image_views;
-//    create_info.width           = info.width;
-//    create_info.height          = info.height;
-//    create_info.layers          = info.depth;
-//
-//    VkFramebuffer vk_framebuffer = _logical_device->create_framebuffer(create_info);
-//
-//    return vk_framebuffer;
-//}
-
-//VkRenderPass VulkanDeviceContext::create_render_pass(const RenderPassInfo& info)
-//{
-//    std::array<VkSubpassDescription, rend::constants::max_subpasses> vk_subpass_descs{};
-//    std::array<VkSubpassDependency, rend::constants::max_subpasses + 1> vk_subpass_deps{};
-//    std::array<VkAttachmentDescription, rend::constants::max_framebuffer_attachments> vk_attachment_descs{};
-//
-//    std::array<VkAttachmentReference, rend::constants::max_subpasses * rend::constants::max_framebuffer_attachments> vk_attachment_refs{};
-//    std::array<uint32_t, rend::constants::max_subpasses * rend::constants::max_framebuffer_attachments> vk_preserve_refs{};
-//    size_t vk_attachment_ref_block_start{ 0 };
-//    size_t vk_preserve_ref_block_start{ 0 };
-//
-//    for (size_t subpass_idx{ 0 }; subpass_idx < info.subpasses.size(); ++subpass_idx)
-//    {
-//        const SubPassDescription& rend_subpass = info.subpasses[subpass_idx];
-//        VkSubpassDescription& vk_subpass = vk_subpass_descs[subpass_idx];
-//
-//        vk_subpass.flags = 0;
-//        vk_subpass.pipelineBindPoint = vulkan_helpers::convert_pipeline_bind_point(rend_subpass.bind_point);
-//
-//        // Colour attachments
-//        if (!rend_subpass.colour_attachment_infos.empty())
-//        {
-//            size_t colour_attach_block_start = vk_attachment_ref_block_start;
-//
-//            for (size_t attachment_idx{ 0 }; attachment_idx < rend_subpass.colour_attachment_infos.size(); ++attachment_idx)
-//            {
-//                VkAttachmentReference& ref = vk_attachment_refs[colour_attach_block_start + attachment_idx];
-//                ref.attachment = rend_subpass.colour_attachment_infos[attachment_idx];
-//                ref.layout     = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-//            }
-//
-//            vk_subpass.colorAttachmentCount = static_cast<uint32_t>(rend_subpass.colour_attachment_infos.size());
-//            vk_subpass.pColorAttachments    = &vk_attachment_refs[colour_attach_block_start];
-//            vk_attachment_ref_block_start   = (colour_attach_block_start + rend_subpass.colour_attachment_infos.size());
-//        }
-//
-//        // Input attachments
-//        if (!rend_subpass.input_attachment_infos.empty())
-//        {
-//            size_t input_attach_block_start = vk_attachment_ref_block_start;
-//
-//            for(size_t attachment_idx{ 0 }; attachment_idx < rend_subpass.input_attachment_infos.size(); ++attachment_idx)
-//            {
-//                VkAttachmentReference& ref = vk_attachment_refs[input_attach_block_start + attachment_idx];
-//                ref.attachment = rend_subpass.input_attachment_infos[attachment_idx];
-//                ref.layout     = VK_IMAGE_LAYOUT_UNDEFINED;
-//            }
-//
-//            vk_subpass.inputAttachmentCount = static_cast<uint32_t>(rend_subpass.input_attachment_infos.size());
-//            vk_subpass.pInputAttachments    = &vk_attachment_refs[input_attach_block_start];
-//            vk_attachment_ref_block_start   = (input_attach_block_start + rend_subpass.input_attachment_infos.size());
-//        }
-//
-//        // Preserve
-//        if (!rend_subpass.preserve_attachments.empty())
-//        {
-//            size_t preserve_attach_block_start = vk_preserve_ref_block_start;
-//
-//            for(size_t attachment_idx{ 0 }; attachment_idx < rend_subpass.preserve_attachments.size(); ++attachment_idx)
-//            {
-//                vk_preserve_refs[preserve_attach_block_start + attachment_idx] = rend_subpass.preserve_attachments[attachment_idx];
-//            }
-//
-//            vk_subpass.preserveAttachmentCount = static_cast<uint32_t>(rend_subpass.preserve_attachments.size());
-//            vk_subpass.pPreserveAttachments    = &vk_preserve_refs[preserve_attach_block_start];
-//            vk_preserve_ref_block_start = (preserve_attach_block_start + rend_subpass.preserve_attachments.size());
-//        }
-//
-//        // Resolve
-//        if (!rend_subpass.resolve_attachment_infos.empty())
-//        {
-//            size_t resolve_attach_block_start = vk_attachment_ref_block_start;
-//
-//            for (size_t attachment_idx{ 0 }; attachment_idx < rend_subpass.resolve_attachment_infos.size(); ++attachment_idx)
-//            {
-//                VkAttachmentReference& ref = vk_attachment_refs[resolve_attach_block_start + attachment_idx];
-//                ref.attachment = rend_subpass.resolve_attachment_infos[attachment_idx];
-//                ref.layout     = VK_IMAGE_LAYOUT_UNDEFINED;
-//            }
-//
-//            vk_subpass.pResolveAttachments = &vk_attachment_refs[resolve_attach_block_start];
-//            vk_attachment_ref_block_start  = (resolve_attach_block_start + rend_subpass.resolve_attachment_infos.size());
-//        }
-//
-//        // Depth stencil
-//        if (rend_subpass.depth_stencil_attachment)
-//        {
-//            VkAttachmentReference& ref = vk_attachment_refs[vk_attachment_ref_block_start];
-//            ref.attachment = *rend_subpass.depth_stencil_attachment;
-//            ref.layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-//
-//            vk_subpass.pDepthStencilAttachment = &vk_attachment_refs[vk_attachment_ref_block_start];
-//        }
-//    }
-//
-//    // Set the subpass dependencies
-//    for(size_t subpass_dep_idx{ 0 }; subpass_dep_idx < info.subpass_dependencies.size(); ++subpass_dep_idx)
-//    {
-//        VkSubpassDependency& vk_subpass_dep = vk_subpass_deps[subpass_dep_idx];
-//        const SubPassDependency& rend_subpass_dep = info.subpass_dependencies[subpass_dep_idx];
-//
-//        vk_subpass_dep.srcSubpass    = static_cast<uint32_t>(subpass_dep_idx == 0 ? VK_SUBPASS_EXTERNAL : subpass_dep_idx - 1);
-//        vk_subpass_dep.dstSubpass    = static_cast<uint32_t>(subpass_dep_idx);
-//        vk_subpass_dep.srcStageMask  = vulkan_helpers::convert_pipeline_stages(rend_subpass_dep.src_sync.stages);
-//        vk_subpass_dep.dstStageMask  = vulkan_helpers::convert_pipeline_stages(rend_subpass_dep.dst_sync.stages);
-//        vk_subpass_dep.srcAccessMask = vulkan_helpers::convert_memory_accesses(rend_subpass_dep.src_sync.accesses);
-//        vk_subpass_dep.dstAccessMask = vulkan_helpers::convert_memory_accesses(rend_subpass_dep.dst_sync.accesses);
-//        vk_subpass_dep.dependencyFlags = 0;
-//    }
-//
-//    // Set the external passes properly
-//    VkSubpassDependency& final_dep = vk_subpass_deps[info.subpass_dependencies.size() - 1];
-//    vk_subpass_deps[info.subpass_dependencies.size()] =
-//    {
-//        .srcSubpass = static_cast<uint32_t>(info.subpass_dependencies.size() - 1),
-//        .dstSubpass = VK_SUBPASS_EXTERNAL,
-//        .srcStageMask = final_dep.dstStageMask,
-//        .dstStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-//        .srcAccessMask = final_dep.dstAccessMask,
-//        .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT,
-//        .dependencyFlags =  static_cast<VkDependencyFlags>(0)
-//    };
-//
-//    // Set the attachment descriptions
-//    {
-//        for(size_t attachment_idx{ 0 }; attachment_idx < info.attachment_infos.size(); ++attachment_idx)
-//        {
-//            vk_attachment_descs[attachment_idx] = vulkan_helpers::convert_attachment_description(info.attachment_infos[attachment_idx]);
-//        }
-//    }
-//
-//    VkRenderPassCreateInfo create_info = vulkan_helpers::gen_render_pass_create_info();
-//    create_info.attachmentCount = static_cast<uint32_t>(info.attachment_infos.size());
-//    create_info.pAttachments    = vk_attachment_descs.data();
-//    create_info.subpassCount    = static_cast<uint32_t>(info.subpasses.size());
-//    create_info.pSubpasses      = vk_subpass_descs.data();
-//    create_info.dependencyCount = static_cast<uint32_t>((info.subpass_dependencies.size() + 1));
-//    create_info.pDependencies   = vk_subpass_deps.data();
-//
-//    VkRenderPass vk_render_pass = _logical_device->create_render_pass(create_info);
-//    return vk_render_pass;
-//
-//    //if(vk_render_pass == VK_NULL_HANDLE)
-//    //{
-//    //    return NULL_HANDLE;
-//    //}
-//    //RenderPassHandle handle = _vk_render_passes.allocate(vk_render_pass);
-//    //return handle;
-//}
 
 VkPipelineLayout VulkanDeviceContext::create_pipeline_layout(const PipelineLayoutInfo& info)
 {
@@ -822,16 +596,6 @@ void VulkanDeviceContext::destroy_texture(const VulkanImageInfo& image_info)
 void VulkanDeviceContext::destroy_shader(VkShaderModule shader)
 {
     _logical_device->destroy_shader_module(shader);
-}
-
-void VulkanDeviceContext::destroy_framebuffer(VkFramebuffer framebuffer)
-{
-    _logical_device->destroy_framebuffer(framebuffer);
-}
-
-void VulkanDeviceContext::destroy_render_pass(VkRenderPass render_pass)
-{
-    _logical_device->destroy_render_pass(render_pass);
 }
 
 void VulkanDeviceContext::destroy_pipeline_layout(VkPipelineLayout pipeline_layout)
