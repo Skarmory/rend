@@ -384,35 +384,6 @@ void LogicalDevice::destroy_swapchain(VkSwapchainKHR swapchain) const
     vkDestroySwapchainKHR(_vk_device, swapchain, nullptr);
 }
 
-VkRenderPass LogicalDevice::create_render_pass(VkRenderPassCreateInfo& create_info) const
-{
-    VkRenderPass render_pass = VK_NULL_HANDLE;
-    auto result = vkCreateRenderPass(_vk_device, &create_info, nullptr, &render_pass);
-    if (result != VK_SUCCESS)
-    {
-        core::logging::LogManager::write(core::logging::C_DEVICE_LOG_CHANNEL_NAME, "DEVICE | vkCreateRenderPass error: " + std::to_string(result));
-    }
-
-    return render_pass;
-}
-
-void LogicalDevice::destroy_render_pass(VkRenderPass render_pass) const
-{
-    vkDestroyRenderPass(_vk_device, render_pass, nullptr);
-}
-
-VkFramebuffer LogicalDevice::create_framebuffer(VkFramebufferCreateInfo& create_info) const
-{
-    VkFramebuffer framebuffer = VK_NULL_HANDLE;
-    vkCreateFramebuffer(_vk_device, &create_info, nullptr, &framebuffer);
-    return framebuffer;
-}
-
-void LogicalDevice::destroy_framebuffer(VkFramebuffer framebuffer) const
-{
-    vkDestroyFramebuffer(_vk_device, framebuffer, nullptr);
-}
-
 VkDescriptorPool LogicalDevice::create_descriptor_pool(VkDescriptorPoolCreateInfo& create_info) const
 {
     VkDescriptorPool pool = VK_NULL_HANDLE;

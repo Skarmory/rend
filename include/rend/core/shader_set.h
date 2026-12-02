@@ -22,7 +22,7 @@ struct ShaderSetInfo
 {
     std::array<const Shader*, SHADER_STAGE_COUNT> shaders{};
     std::vector<VertexBindingInfo> binding_info;
-    std::array<DescriptorSetLayout*, (int)DescriptorUpdateRate::Count> layouts{ nullptr, nullptr, nullptr, nullptr, nullptr };
+    std::array<DescriptorSetLayout*, (int)DescriptorUpdateRate::Count> layouts{};
     std::vector<PushConstantRange> push_constant_ranges;
 
 };

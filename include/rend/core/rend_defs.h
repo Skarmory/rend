@@ -27,16 +27,14 @@ typedef HandleType TextureViewHandle;
 typedef HandleType SamplerHandle;
 typedef HandleType ShaderHandle;
 typedef HandleType ShaderSetHandle;
-typedef HandleType FramebufferHandle;
-typedef HandleType RenderPassHandle;
 typedef HandleType PipelineHandle;
 typedef HandleType CommandPoolHandle;
 typedef HandleType CommandBufferHandle;
 typedef HandleType DescriptorPoolHandle;
 typedef HandleType DescriptorSetHandle;
 typedef HandleType DescriptorSetLayoutHandle;
+typedef HandleType DrawPassHandle;
 typedef HandleType PipelineLayoutHandle;
-typedef HandleType SubPassHandle;
 typedef HandleType MaterialHandle;
 typedef HandleType MeshHandle;
 typedef BufferHandle VertexBufferHandle;
@@ -104,7 +102,9 @@ enum class Format
     R32G32B32_SFLOAT,
     R32G32_SFLOAT,
     D24_S8,
-    SWAPCHAIN
+    SWAPCHAIN,
+    COUNT,
+    INVALID = COUNT
 };
 
 const std::string FormatNames[] =
@@ -197,6 +197,7 @@ enum class ImageLayout
     GENERAL,
     COLOUR_ATTACHMENT,
     DEPTH_STENCIL_ATTACHMENT,
+    DEPTH_STENCIL_ATTACHMENT_READ_ONLY,
     SHADER_READ_ONLY,
     TRANSFER_SRC,
     TRANSFER_DST,
@@ -209,6 +210,7 @@ const std::string ImageLayoutNames[] =
     "GENERAL",
     "COLOUR_ATTACHMENT",
     "DEPTH_STENCIL_ATTACHMENT",
+    "DEPTH_STENCIL_ATTACHMENT_READ_ONLY",
     "SHADER_READ_ONLY",
     "TRANSFER_SRC",
     "TRANSFER_DST",
@@ -231,7 +233,8 @@ enum PipelineStage
     PIPELINE_STAGE_LATE_FRAGMENT_TEST      = BIT(10),
     PIPELINE_STAGE_COLOUR_OUTPUT           = BIT(11),
     PIPELINE_STAGE_TRANSFER                = BIT(12),
-    PIPELINE_STAGE_BOTTOM_OF_PIPE          = BIT(13)
+    PIPELINE_STAGE_BOTTOM_OF_PIPE          = BIT(13),
+    PIPELINE_STAGE_COMPUTE_SHADER          = BIT(14)
 };
 typedef uint32_t PipelineStages;
 
@@ -443,7 +446,9 @@ enum class BufferUsage : uint32_t
     TRANSFER_DST   = BIT(1),
     VERTEX_BUFFER  = BIT(2),
     INDEX_BUFFER   = BIT(3),
-    UNIFORM_BUFFER = BIT(4)
+    UNIFORM_BUFFER = BIT(4),
+    STORAGE_BUFFER = BIT(5),
+    INDIRECT_BUFFER = BIT(6)
 };
 
 inline BufferUsage operator|(BufferUsage lhs, BufferUsage rhs)
@@ -484,6 +489,7 @@ enum class ImageUsage : uint32_t
     SAMPLED           = BIT(2),
     DEPTH_STENCIL     = BIT(3),
     COLOUR_ATTACHMENT = BIT(4),
+    STORAGE           = BIT(5)
 };
 
 inline ImageUsage operator|(ImageUsage lhs, ImageUsage rhs)
@@ -544,18 +550,6 @@ struct Synchronisation
 {
     PipelineStages stages;
     MemoryAccesses accesses;
-};
-
-struct AttachmentInfo
-{
-    Format      format{ Format::R8G8B8A8 };
-    MSAASamples samples{ MSAASamples::MSAA_1X };
-    LoadOp      load_op{ LoadOp::DONT_CARE };
-    StoreOp     store_op{ StoreOp::DONT_CARE };
-    LoadOp      stencil_load_op{ LoadOp::DONT_CARE };
-    StoreOp     stencil_store_op{ StoreOp::DONT_CARE };
-    ImageLayout initial_layout{ ImageLayout::UNDEFINED };
-    ImageLayout final_layout{ ImageLayout::UNDEFINED };
 };
 
 struct PushConstantRange
@@ -703,6 +697,8 @@ struct ImageImageCopyInfo
 
 struct ImageMemoryBarrier
 {
+    PipelineStages src_stages{ PipelineStage::PIPELINE_STAGE_NONE };
+    PipelineStages dst_stages{ PipelineStage::PIPELINE_STAGE_NONE };
     MemoryAccesses src_accesses{ MemoryAccess::NO_ACCESS };
     MemoryAccesses dst_accesses{ MemoryAccess::NO_ACCESS } ;
     ImageLayout    old_layout{ ImageLayout::UNDEFINED };
@@ -716,8 +712,6 @@ struct ImageMemoryBarrier
 
 struct PipelineBarrierInfo
 {
-    PipelineStages      src_stages{};
-    PipelineStages      dst_stages{};
     ImageMemoryBarrier* image_memory_barriers{ nullptr };
     uint32_t            image_memory_barrier_count{ 0 };
 };

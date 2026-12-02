@@ -4,8 +4,11 @@
 #include "rend/rend_api.h"
 #include "rend/core/rend_defs.h"
 #include "rend/core/gpu_resource.h"
-#include "rend/core/sub_pass.h"
+#include "rend/core/rend_object.h"
 
+#include <array>
+#include <optional>
+#include <span>
 #include <stdint.h>
 #include <string>
 #include <vector>
@@ -20,18 +23,17 @@ struct PerPassData;
 
 struct DrawPassInfo
 {
-    std::string named_framebuffer;
     RenderPass* render_pass{ nullptr };
-    std::vector<Pipeline*> subpass_pipelines;
-    ColourClear colour_clear;
-    DepthStencilClear depth_stencil_clear;
+    Pipeline* pipeline{ nullptr };
+    ShaderSet* shader_set{ nullptr };
 };
 
-class REND_API DrawPass : public GPUResource//, public RendObject
+// This is the implementation of a Render Pass.
+class REND_API DrawPass final : public GPUResource, public RendObject
 {
     public:
         DrawPass(const std::string& name, const DrawPassInfo& info);
-        ~DrawPass(void);
+        ~DrawPass(void) = default;
 
         DrawPass(const DrawPass&) = delete;
         DrawPass& operator=(const DrawPass&) = delete;
@@ -39,25 +41,14 @@ class REND_API DrawPass : public GPUResource//, public RendObject
         DrawPass(DrawPass&&) = default;
         DrawPass& operator=(DrawPass&&) = delete;
 
-        std::vector<SubPass>& get_subpasses(void);
-        const std::string& get_named_framebuffer(void) const;
-        const ColourClear& get_colour_clear(void) const;
-        const DepthStencilClear& get_depth_stencil_clear(void) const;
-
-        bool has_next_subpass(void) const;
-        void add_subpass(const std::string& name, const SubPassInfo& info);
-
-        void begin(CommandBuffer& command_buffer, const PerPassData& per_pass);
-        void end(CommandBuffer& command_buffer);
-        void next_subpass(CommandBuffer& command_buffer);
+        const ShaderSet& get_shader_set(void) const;
+        RenderPass& get_render_pass(void) const;
+        const Pipeline& get_pipeline(void) const;
 
     private:
-        RenderPass& _render_pass;
-        std::vector<SubPass> _subpasses;
-        uint32_t _current_subpass{ 0 };
-        ColourClear _colour_clear{};
-        DepthStencilClear _depth_stencil_clear{};
-        std::string _named_framebuffer;
+        RenderPass* m_render_pass{ nullptr };
+        Pipeline* m_pipeline{ nullptr };
+        ShaderSet* m_shader_set{ nullptr };
 };
 
 }

@@ -144,6 +144,30 @@ namespace
             default: return false;
         }
     }
+
+    bool has_vk_1_3_feature(const VkPhysicalDeviceVulkan13Features& have, DeviceFeature want)
+    {
+        switch(want)
+        {
+            REND_HAS_FEATURE(ROBUST_IMAGE_ACCESS, robustImageAccess)
+            REND_HAS_FEATURE(INLINE_UNIFORM_BLOCK, inlineUniformBlock)
+            REND_HAS_FEATURE(DESCRIPTOR_BINDING_INLINE_UNIFORM_BLOCK_UPDATE_AFTER_BIND, descriptorBindingInlineUniformBlockUpdateAfterBind)
+            REND_HAS_FEATURE(PIPELINE_CREATION_CACHE_CONTROL, pipelineCreationCacheControl)
+            REND_HAS_FEATURE(PRIVATE_DATA, privateData)
+            REND_HAS_FEATURE(SHADER_DEMOTE_TO_HELPER_INVOCATION, shaderDemoteToHelperInvocation)
+            REND_HAS_FEATURE(SHADER_TERMINATE_INVOCATION, shaderTerminateInvocation)
+            REND_HAS_FEATURE(SUBGROUP_SIZE_CONTROL, subgroupSizeControl)
+            REND_HAS_FEATURE(COMPUTE_FULL_SUBGROUPS, computeFullSubgroups)
+            REND_HAS_FEATURE(SYNCHRONIZATION2, synchronization2)
+            REND_HAS_FEATURE(TEXTURE_COMPRESSION_ASTC_HDR, textureCompressionASTC_HDR)
+            REND_HAS_FEATURE(SHADER_ZERO_INITIALIZE_WORKGROUP_MEMORY, shaderZeroInitializeWorkgroupMemory)
+            REND_HAS_FEATURE(DYNAMIC_RENDERING, dynamicRendering)
+            REND_HAS_FEATURE(SHADER_INTEGER_DOT_PRODUCT, shaderIntegerDotProduct)
+            REND_HAS_FEATURE(MAINTENANCE4, maintenance4)
+            default: return false;
+        }
+    }
+
 #undef REND_HAS_FEATURE
 }
 
@@ -162,6 +186,11 @@ bool PhysicalDeviceFeatures::has_feature(DeviceFeature want) const
     if (want >= DeviceFeature::VK_1_2_FEATURES_START && want < DeviceFeature::VK_1_2_FEATURES_END)
     {
         return ::has_vk_1_2_feature(vk_1_2_features, want);
+    }
+
+    if (want >= DeviceFeature::VK_1_3_FEATURES_START && want < DeviceFeature::VK_1_3_FEATURES_END)
+    {
+        return ::has_vk_1_3_feature(vk_1_3_features, want);
     }
 
     return false;

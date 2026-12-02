@@ -3,11 +3,13 @@
 #include "rend/api/vulkan/swapchain.h"
 #include "rend/api/vulkan/vulkan_renderer.h"
 #include "rend/core/renderer.h"
+#include "rend/core/draw_item.h"
 
 #include <algorithm>
 #include <array>
 #include <cassert>
 #include <iostream>
+#include <span>
 
 using namespace rend;
 
@@ -103,20 +105,77 @@ VkImageAspectFlags vulkan_helpers::find_image_aspects(VkFormat format)
     return flags;
 }
 
-VkAttachmentDescription vulkan_helpers::convert_attachment_description(const AttachmentInfo& info)
+VkRenderingAttachmentInfo vulkan_helpers::convert_colour_attachment(const Attachment& attachment)
 {
-    return
-    VkAttachmentDescription{
-        .flags          = 0,
-        .format         = convert_format(info.format),
-        .samples        = convert_sample_count(info.samples),
-        .loadOp         = convert_load_op(info.load_op),
-        .storeOp        = convert_store_op(info.store_op),
-        .stencilLoadOp  = convert_load_op(info.stencil_load_op),
-        .stencilStoreOp = convert_store_op(info.stencil_store_op),
-        .initialLayout  = convert_image_layout(info.initial_layout),
-        .finalLayout    = convert_image_layout(info.final_layout)
+    auto* vk_texture = static_cast<const VulkanTexture*>(attachment.texture);
+    const auto& vk_image_info = vk_texture->vk_image_info();
+
+    VkRenderingAttachmentInfo vk_info =
+    {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .pNext = nullptr,
+        .imageView = vk_image_info.view,
+        .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .resolveMode = VK_RESOLVE_MODE_NONE,
+        .resolveImageView = VK_NULL_HANDLE,
+        .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .loadOp = vulkan_helpers::convert_load_op(attachment.load_op),
+        .storeOp = vulkan_helpers::convert_store_op(attachment.store_op),
+        .clearValue =
+        {
+            .color =
+            {
+                attachment.colour_clear_value.r,
+                attachment.colour_clear_value.g,
+                attachment.colour_clear_value.b,
+                attachment.colour_clear_value.a
+            }
+        }
     };
+
+    return vk_info;
+}
+
+VkRenderingAttachmentInfo vulkan_helpers::convert_depthstencil_attachment(const Attachment& attachment)
+{
+    auto* vk_texture = static_cast<const VulkanTexture*>(attachment.texture);
+    const auto& vk_image_info = vk_texture->vk_image_info();
+
+    VkRenderingAttachmentInfo vk_info =
+    {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .pNext = nullptr,
+        .imageView = vk_image_info.view,
+        .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+        .resolveMode = VK_RESOLVE_MODE_NONE,
+        .resolveImageView = VK_NULL_HANDLE,
+        .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .loadOp = vulkan_helpers::convert_load_op(attachment.load_op),
+        .storeOp = vulkan_helpers::convert_store_op(attachment.store_op),
+        .clearValue =
+        {
+            .depthStencil =
+            {
+                .depth = attachment.depth_stencil_clear.depth,
+                .stencil = attachment.depth_stencil_clear.stencil
+            }
+        }
+    };
+
+    return vk_info;
+}
+
+void vulkan_helpers::convert_colour_attachments(std::span<const Attachment> in_rend, std::span<VkRenderingAttachmentInfo> out_vk)
+{
+    for (int i = 0; i < in_rend.size(); ++i)
+    {
+        if (in_rend[i].texture == nullptr)
+        {
+            continue;
+        }
+
+        out_vk[i] = vulkan_helpers::convert_colour_attachment(in_rend[i]);
+    }
 }
 
 VkFormat vulkan_helpers::convert_format(Format format)
@@ -177,6 +236,7 @@ VkImageLayout vulkan_helpers::convert_image_layout(ImageLayout layout)
         case ImageLayout::GENERAL: return VK_IMAGE_LAYOUT_GENERAL;
         case ImageLayout::COLOUR_ATTACHMENT: return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         case ImageLayout::DEPTH_STENCIL_ATTACHMENT: return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        case ImageLayout::DEPTH_STENCIL_ATTACHMENT_READ_ONLY: return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
         case ImageLayout::SHADER_READ_ONLY: return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         case ImageLayout::TRANSFER_SRC: return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         case ImageLayout::TRANSFER_DST: return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
@@ -209,36 +269,36 @@ VkAttachmentStoreOp vulkan_helpers::convert_store_op(StoreOp store_op)
     return VK_ATTACHMENT_STORE_OP_DONT_CARE;
 }
 
-VkAccessFlagBits vulkan_helpers::convert_memory_access(MemoryAccess access)
+VkAccessFlagBits2 vulkan_helpers::convert_memory_access(MemoryAccess access)
 {
     switch(access)
     {
-        case MemoryAccess::NO_ACCESS:                      return static_cast<VkAccessFlagBits>(0);
-        case MemoryAccess::INDIRECT_COMMAND_READ:          return VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
-        case MemoryAccess::INDEX_READ:                     return VK_ACCESS_INDEX_READ_BIT;
-        case MemoryAccess::VERTEX_ATTRIBUTE_READ:          return VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT;
-        case MemoryAccess::UNIFORM_READ:                   return VK_ACCESS_UNIFORM_READ_BIT;
-        case MemoryAccess::INPUT_ATTACHMENT_READ:          return VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
-        case MemoryAccess::SHADER_READ:                    return VK_ACCESS_SHADER_READ_BIT;
-        case MemoryAccess::SHADER_WRITE:                   return VK_ACCESS_SHADER_WRITE_BIT;
-        case MemoryAccess::COLOUR_ATTACHMENT_READ:         return VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
-        case MemoryAccess::COLOUR_ATTACHMENT_WRITE:        return VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        case MemoryAccess::DEPTH_STENCIL_ATTACHMENT_READ:  return VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
-        case MemoryAccess::DEPTH_STENCIL_ATTACHMENT_WRITE: return VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-        case MemoryAccess::TRANSFER_READ:                  return VK_ACCESS_TRANSFER_READ_BIT;
-        case MemoryAccess::TRANSFER_WRITE:                 return VK_ACCESS_TRANSFER_WRITE_BIT;
-        case MemoryAccess::HOST_READ:                      return VK_ACCESS_HOST_READ_BIT;
-        case MemoryAccess::HOST_WRITE:                     return VK_ACCESS_HOST_WRITE_BIT;
-        case MemoryAccess::MEMORY_READ:                    return VK_ACCESS_MEMORY_READ_BIT;
-        case MemoryAccess::MEMORY_WRITE:                   return VK_ACCESS_MEMORY_WRITE_BIT;
+        case MemoryAccess::NO_ACCESS:                      return static_cast<VkAccessFlagBits2>(0);
+        case MemoryAccess::INDIRECT_COMMAND_READ:          return VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
+        case MemoryAccess::INDEX_READ:                     return VK_ACCESS_2_INDEX_READ_BIT;
+        case MemoryAccess::VERTEX_ATTRIBUTE_READ:          return VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT;
+        case MemoryAccess::UNIFORM_READ:                   return VK_ACCESS_2_UNIFORM_READ_BIT;
+        case MemoryAccess::INPUT_ATTACHMENT_READ:          return VK_ACCESS_2_INPUT_ATTACHMENT_READ_BIT;
+        case MemoryAccess::SHADER_READ:                    return VK_ACCESS_2_SHADER_READ_BIT;
+        case MemoryAccess::SHADER_WRITE:                   return VK_ACCESS_2_SHADER_WRITE_BIT;
+        case MemoryAccess::COLOUR_ATTACHMENT_READ:         return VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT;
+        case MemoryAccess::COLOUR_ATTACHMENT_WRITE:        return VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        case MemoryAccess::DEPTH_STENCIL_ATTACHMENT_READ:  return VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+        case MemoryAccess::DEPTH_STENCIL_ATTACHMENT_WRITE: return VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        case MemoryAccess::TRANSFER_READ:                  return VK_ACCESS_2_TRANSFER_READ_BIT;
+        case MemoryAccess::TRANSFER_WRITE:                 return VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        case MemoryAccess::HOST_READ:                      return VK_ACCESS_2_HOST_READ_BIT;
+        case MemoryAccess::HOST_WRITE:                     return VK_ACCESS_2_HOST_WRITE_BIT;
+        case MemoryAccess::MEMORY_READ:                    return VK_ACCESS_2_MEMORY_READ_BIT;
+        case MemoryAccess::MEMORY_WRITE:                   return VK_ACCESS_2_MEMORY_WRITE_BIT;
     }
 
     return static_cast<VkAccessFlagBits>(0);
 }
 
-VkAccessFlags vulkan_helpers::convert_memory_accesses(MemoryAccesses accesses)
+VkAccessFlags2 vulkan_helpers::convert_memory_accesses(MemoryAccesses accesses)
 {
-    VkAccessFlags ret_flags = 0;
+    VkAccessFlags2 ret_flags = 0;
     uint32_t flag_check = 1;
 
     while (flag_check != 0u)
@@ -261,33 +321,34 @@ VkPipelineBindPoint vulkan_helpers::convert_pipeline_bind_point(PipelineBindPoin
     return VK_PIPELINE_BIND_POINT_GRAPHICS;
 }
 
-VkPipelineStageFlagBits vulkan_helpers::convert_pipeline_stage(PipelineStage stage)
+VkPipelineStageFlagBits2 vulkan_helpers::convert_pipeline_stage(PipelineStage stage)
 {
     switch(stage)
     {
-        case PipelineStage::PIPELINE_STAGE_NONE:                    return static_cast<VkPipelineStageFlagBits>(0);
-        case PipelineStage::PIPELINE_STAGE_TOP_OF_PIPE:             return VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
-        case PipelineStage::PIPELINE_STAGE_DRAW_INDIRECT:           return VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
-        case PipelineStage::PIPELINE_STAGE_VERTEX_INPUT:            return VK_PIPELINE_STAGE_VERTEX_INPUT_BIT;
-        case PipelineStage::PIPELINE_STAGE_VERTEX_SHADER:           return VK_PIPELINE_STAGE_VERTEX_SHADER_BIT;
-        case PipelineStage::PIPELINE_STAGE_TESSELLATION_CONTROL:    return VK_PIPELINE_STAGE_TESSELLATION_CONTROL_SHADER_BIT;
-        case PipelineStage::PIPELINE_STAGE_TESSELLATION_EVALUATION: return VK_PIPELINE_STAGE_TESSELLATION_EVALUATION_SHADER_BIT;
-        case PipelineStage::PIPELINE_STAGE_GEOMETRY_SHADER:         return VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT;
-        case PipelineStage::PIPELINE_STAGE_TRANSFORM_FEEDBACK:      return VK_PIPELINE_STAGE_TRANSFORM_FEEDBACK_BIT_EXT;
-        case PipelineStage::PIPELINE_STAGE_EARLY_FRAGMENT_TEST:     return VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        case PipelineStage::PIPELINE_STAGE_FRAGMENT_SHADER:         return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-        case PipelineStage::PIPELINE_STAGE_LATE_FRAGMENT_TEST:      return VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
-        case PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT:           return VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        case PipelineStage::PIPELINE_STAGE_TRANSFER:                return VK_PIPELINE_STAGE_TRANSFER_BIT;
-        case PipelineStage::PIPELINE_STAGE_BOTTOM_OF_PIPE:          return VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+        case PipelineStage::PIPELINE_STAGE_NONE:                    return static_cast<VkPipelineStageFlagBits2>(0);
+        case PipelineStage::PIPELINE_STAGE_TOP_OF_PIPE:             return VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT;
+        case PipelineStage::PIPELINE_STAGE_DRAW_INDIRECT:           return VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
+        case PipelineStage::PIPELINE_STAGE_VERTEX_INPUT:            return VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT;
+        case PipelineStage::PIPELINE_STAGE_VERTEX_SHADER:           return VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
+        case PipelineStage::PIPELINE_STAGE_TESSELLATION_CONTROL:    return VK_PIPELINE_STAGE_2_TESSELLATION_CONTROL_SHADER_BIT;
+        case PipelineStage::PIPELINE_STAGE_TESSELLATION_EVALUATION: return VK_PIPELINE_STAGE_2_TESSELLATION_EVALUATION_SHADER_BIT;
+        case PipelineStage::PIPELINE_STAGE_GEOMETRY_SHADER:         return VK_PIPELINE_STAGE_2_GEOMETRY_SHADER_BIT;
+        case PipelineStage::PIPELINE_STAGE_TRANSFORM_FEEDBACK:      return VK_PIPELINE_STAGE_2_TRANSFORM_FEEDBACK_BIT_EXT;
+        case PipelineStage::PIPELINE_STAGE_EARLY_FRAGMENT_TEST:     return VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT;
+        case PipelineStage::PIPELINE_STAGE_FRAGMENT_SHADER:         return VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        case PipelineStage::PIPELINE_STAGE_LATE_FRAGMENT_TEST:      return VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+        case PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT:           return VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+        case PipelineStage::PIPELINE_STAGE_TRANSFER:                return VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        case PipelineStage::PIPELINE_STAGE_BOTTOM_OF_PIPE:          return VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT;
+        case PipelineStage::PIPELINE_STAGE_COMPUTE_SHADER:          return VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
     }
 
     return static_cast<VkPipelineStageFlagBits>(0);
 }
 
-VkPipelineStageFlags vulkan_helpers::convert_pipeline_stages(PipelineStages stages)
+VkPipelineStageFlags2 vulkan_helpers::convert_pipeline_stages(PipelineStages stages)
 {
-    VkPipelineStageFlags ret_flags = 0;
+    VkPipelineStageFlags2 ret_flags = 0;
     uint32_t flag_check = 1;
 
     while (flag_check != 0u)
@@ -499,6 +560,7 @@ ImageLayout vulkan_helpers::convert_image_layout(VkImageLayout layout)
         case VK_IMAGE_LAYOUT_GENERAL: return ImageLayout::GENERAL;
         case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL: return ImageLayout::COLOUR_ATTACHMENT;
         case VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL: return ImageLayout::DEPTH_STENCIL_ATTACHMENT;
+        case VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL: return ImageLayout::DEPTH_STENCIL_ATTACHMENT_READ_ONLY;
         case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL: return ImageLayout::SHADER_READ_ONLY;
         case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL: return ImageLayout::TRANSFER_SRC;
         case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL: return ImageLayout::TRANSFER_DST;
@@ -555,6 +617,16 @@ Format vulkan_helpers::convert_format(VkFormat format)
     return Format::R8G8B8A8;
 }
 
+void vulkan_helpers::convert_formats(std::span<const Format> in_rend, std::span<VkFormat> out_vk)
+{
+    assert(out_vk.size() >= in_rend.size());
+
+    for (int i = 0; i < in_rend.size(); ++i)
+    {
+        out_vk[i] = vulkan_helpers::convert_format(in_rend[i]);
+    }
+}
+
 VkBufferUsageFlags vulkan_helpers::convert_buffer_usage_flags(BufferUsage usage)
 {
     VkImageUsageFlags ret{ 0 };
@@ -572,6 +644,8 @@ VkBufferUsageFlags vulkan_helpers::convert_buffer_usage_flags(BufferUsage usage)
                 case BufferUsage::VERTEX_BUFFER: ret |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT; break;
                 case BufferUsage::INDEX_BUFFER: ret |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT; break;
                 case BufferUsage::UNIFORM_BUFFER: ret |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT; break;
+                case BufferUsage::STORAGE_BUFFER: ret |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT; break;
+                case BufferUsage::INDIRECT_BUFFER: ret |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT; break;
                 case BufferUsage::NONE:
                 default:
                     break;
@@ -600,6 +674,7 @@ VkImageUsageFlags vulkan_helpers::convert_image_usage_flags(ImageUsage usage)
                 case ImageUsage::SAMPLED: ret |= VK_IMAGE_USAGE_SAMPLED_BIT; break;
                 case ImageUsage::DEPTH_STENCIL: ret |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT; break;
                 case ImageUsage::COLOUR_ATTACHMENT: ret |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT; break;
+                case ImageUsage::STORAGE: ret |= VK_IMAGE_USAGE_STORAGE_BIT; break;
                 case ImageUsage::NONE:
                 default:
                     break;
@@ -1021,13 +1096,20 @@ VkPipelineDynamicStateCreateInfo vulkan_helpers::gen_dynamic_state_create_info(v
     return info;
 }
 
-VkGraphicsPipelineCreateInfo vulkan_helpers::gen_graphics_pipeline_create_info(void)
+VkGraphicsPipelineCreateInfo vulkan_helpers::gen_graphics_pipeline_create_info(
+    const VkPipelineRenderingCreateInfo& rendering_create_info,
+    VkPipelineLayout vk_pipeline_layout)
 {
     VkGraphicsPipelineCreateInfo info =
     {
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = 0
+        .pNext = &rendering_create_info,
+        .flags = 0,
+        .layout = vk_pipeline_layout,
+        .renderPass = VK_NULL_HANDLE,
+        .subpass = 0,
+        .basePipelineHandle = VK_NULL_HANDLE,
+        .basePipelineIndex  = 0
     };
 
     return info;
@@ -1098,30 +1180,6 @@ VkDescriptorPoolCreateInfo vulkan_helpers::gen_descriptor_pool_create_info(void)
     VkDescriptorPoolCreateInfo info =
     {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = 0
-    };
-
-    return info;
-}
-
-VkFramebufferCreateInfo vulkan_helpers::gen_framebuffer_create_info(void)
-{
-    VkFramebufferCreateInfo info =
-    {
-        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = 0
-    };
-
-    return info;
-}
-
-VkRenderPassCreateInfo vulkan_helpers::gen_render_pass_create_info(void)
-{
-    VkRenderPassCreateInfo info =
-    {
-        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
         .pNext = nullptr,
         .flags = 0
     };

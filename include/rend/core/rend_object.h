@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <limits>
 
+// TODO: Remove this, bake the handle into each object via allocation and constructor DI
+
 namespace rend
 {
 

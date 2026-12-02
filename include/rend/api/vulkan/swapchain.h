@@ -35,7 +35,7 @@ public:
     VkExtent2D     get_extent(void) const;
     Format         get_format(void) const;
     VkSwapchainKHR vk_handle(void) const;
-    const VulkanTexture& get_backbuffer(uint32_t backbuffer_idx) const;
+    VulkanTexture& get_backbuffer(uint32_t backbuffer_idx) const;
     TextureInfo get_backbuffer_texture_info(void) const;
     const SwapchainPresent& get_present_resources(const SwapchainAcquire& acquire) const;
 

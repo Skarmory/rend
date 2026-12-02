@@ -2,11 +2,9 @@
 
 #include "rend/api/vulkan/vulkan_buffer.h"
 #include "rend/api/vulkan/vulkan_descriptor_set.h"
-#include "rend/api/vulkan/vulkan_framebuffer.h"
 #include "rend/api/vulkan/vulkan_helper_funcs.h"
 #include "rend/api/vulkan/vulkan_pipeline.h"
 #include "rend/api/vulkan/vulkan_pipeline_layout.h"
-#include "rend/api/vulkan/vulkan_render_pass.h"
 #include "rend/api/vulkan/vulkan_texture.h"
 
 #include "rend/api/vulkan/vulkan_buffer_info.h"
@@ -46,29 +44,60 @@ VkCommandBuffer VulkanCommandBuffer::vk_handle(void) const
     return _vk_handle;
 }
 
-void VulkanCommandBuffer::bind_descriptor_sets(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const std::vector<const DescriptorSet*> descriptor_sets)
+void VulkanCommandBuffer::bind_descriptor_sets(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const std::array<const DescriptorSet*, DescriptorUpdateRate::Count> descriptor_sets)
 {
-    const int c_descriptor_set_max = 8;
-
     VkPipelineBindPoint vk_bind_point   = vulkan_helpers::convert_pipeline_bind_point(bind_point);
     const auto& vk_pipeline_layout = static_cast<const VulkanPipelineLayout&>(pipeline_layout).vk_handle();
-
-    std::array<VkDescriptorSet, c_descriptor_set_max> vk_descriptor_sets;
-    for(size_t i = 0; i < descriptor_sets.size(); ++i)
-    {
-        const auto& desc_set_info = static_cast<const VulkanDescriptorSet*>(descriptor_sets[i])->vk_set_info();
-        vk_descriptor_sets[i] = desc_set_info.set;
-    }
-
     uint32_t first_set = descriptor_sets.front()->get_update_rate();
 
-    vkCmdBindDescriptorSets(_vk_handle, vk_bind_point, vk_pipeline_layout, first_set, static_cast<uint32_t>(descriptor_sets.size()), vk_descriptor_sets.data(), 0, nullptr);
+    std::array<VkDescriptorSet, DescriptorUpdateRate::Count> vk_descriptor_sets{};
+    uint32_t count = 0;
+
+    for (size_t i = 0; i < descriptor_sets.size(); ++i)
+    {
+        if (descriptor_sets[i] != nullptr)
+        {
+            const auto& desc_set_info = static_cast<const VulkanDescriptorSet*>(descriptor_sets[i])->vk_set_info();
+            vk_descriptor_sets[i] = desc_set_info.set;
+            ++count;
+        }
+
+        m_bound_descriptor_sets[i] = descriptor_sets[i];
+    }
+
+    vkCmdBindDescriptorSets(_vk_handle, vk_bind_point, vk_pipeline_layout, first_set, count, vk_descriptor_sets.data(), 0, nullptr);
+
+    m_bound_pipeline_layout = &pipeline_layout;
+}
+
+void VulkanCommandBuffer::bind_descriptor_set(PipelineBindPoint bind_point, const PipelineLayout& pipeline_layout, const DescriptorSet& descriptor_set)
+{
+    auto update_rate = descriptor_set.get_update_rate();
+    if (m_bound_descriptor_sets[update_rate] == &descriptor_set)
+    {
+        return;
+    }
+
+    auto vk_bind_point = vulkan_helpers::convert_pipeline_bind_point(bind_point);
+    const auto& vk_pipeline_layout = static_cast<const VulkanPipelineLayout&>(pipeline_layout).vk_handle();
+    auto vk_descriptor_set = static_cast<const VulkanDescriptorSet&>(descriptor_set).vk_set_info().set;
+
+    vkCmdBindDescriptorSets(_vk_handle, vk_bind_point, vk_pipeline_layout, descriptor_set.get_update_rate(), 1, &vk_descriptor_set, 0, nullptr);
+
+    m_bound_descriptor_sets[update_rate] = &descriptor_set;
 }
 
 void VulkanCommandBuffer::bind_pipeline(PipelineBindPoint bind_point, const Pipeline& pipeline)
 {
+    if (m_bound_pipeline == &pipeline)
+    {
+        return;
+    }
+
     VkPipeline vk_pipeline = static_cast<const VulkanPipeline&>(pipeline).vk_handle();
     vkCmdBindPipeline(_vk_handle, vulkan_helpers::convert_pipeline_bind_point(bind_point), vk_pipeline);
+
+    m_bound_pipeline = &pipeline;
 }
 
 void VulkanCommandBuffer::bind_vertex_buffer(const GPUBuffer& vertex_buffer)
@@ -230,10 +259,10 @@ void VulkanCommandBuffer::transition_image(
     image_memory_barrier.image = &texture;
     image_memory_barrier.mip_level_count = mips;
     image_memory_barrier.layers_count = layers;
+    image_memory_barrier.src_stages = src_stages;
+    image_memory_barrier.dst_stages = dst_stages;
 
     PipelineBarrierInfo barrier_info{};
-    barrier_info.src_stages = src_stages;
-    barrier_info.dst_stages = dst_stages;
     barrier_info.image_memory_barriers = &image_memory_barrier;
     barrier_info.image_memory_barrier_count = 1;
 
@@ -292,11 +321,31 @@ void VulkanCommandBuffer::reset(void)
     core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "COMMAND BUFFER | " + name() + " | Reset");
     vkResetCommandBuffer(_vk_handle, 0);
     _state = CommandBufferState::INITIAL;
+
+    // Bound state does not survive a reset, so forget what was bound last time this buffer was recorded.
+    m_bound_pipeline = nullptr;
+    m_bound_pipeline_layout = nullptr;
+    m_bound_descriptor_sets.fill(nullptr);
 }
 
-void VulkanCommandBuffer::set_viewport(const std::vector<ViewportInfo>& viewports)
+void VulkanCommandBuffer::set_viewport(const ViewportInfo& viewport)
 {
-    std::array<VkViewport, 4> vk_viewports;
+    VkViewport vk_viewport =
+    {
+        .x = viewport.x,
+        .y = viewport.y,
+        .width = viewport.width,
+        .height = viewport.height,
+        .minDepth = viewport.min_depth,
+        .maxDepth = viewport.max_depth
+    };
+
+    vkCmdSetViewport(_vk_handle, 0, 1, &vk_viewport);
+}
+
+void VulkanCommandBuffer::set_viewports(const std::vector<ViewportInfo>& viewports)
+{
+    std::array<VkViewport, 4> vk_viewports{};
     for(size_t i = 0; i < viewports.size(); ++i)
     {
         vk_viewports[i].x        = viewports[i].x;
@@ -310,9 +359,20 @@ void VulkanCommandBuffer::set_viewport(const std::vector<ViewportInfo>& viewport
     vkCmdSetViewport(_vk_handle, 0, static_cast<uint32_t>(viewports.size()), vk_viewports.data());
 }
 
-void VulkanCommandBuffer::set_scissor(const std::vector<ViewportInfo>& scissors)
+void VulkanCommandBuffer::set_scissor(const ViewportInfo& scissor)
 {
-    std::array<VkRect2D, 4> vk_scissors;
+    VkRect2D vk_scissor =
+    {
+        .offset = { static_cast<int32_t>(scissor.x), static_cast<int32_t>(scissor.y) },
+        .extent = { static_cast<uint32_t>(scissor.width), static_cast<uint32_t>(scissor.height) }
+    };
+
+    vkCmdSetScissor(_vk_handle, 0, 1, &vk_scissor);
+}
+
+void VulkanCommandBuffer::set_scissors(const std::vector<ViewportInfo>& scissors)
+{
+    std::array<VkRect2D, 4> vk_scissors{};
     for(size_t i = 0; i < scissors.size(); ++i)
     {
         vk_scissors[i].offset.x      = static_cast<int32_t>(scissors[i].x);
@@ -355,88 +415,92 @@ void VulkanCommandBuffer::end(void)
     _state = CommandBufferState::EXECUTABLE;
 }
 
-void VulkanCommandBuffer::begin_render_pass(const RenderPass& render_pass, const PerPassData& per_pass_data) const
+void VulkanCommandBuffer::begin_render(const PerPassData& per_pass_data)
 {
-    std::array<VkClearValue, 2> vk_clear_values;
-    vk_clear_values[0].color = { { per_pass_data.colour_clear.r, per_pass_data.colour_clear.g, per_pass_data.colour_clear.b, per_pass_data.colour_clear.a } };
-    vk_clear_values[1].depthStencil = { .depth = per_pass_data.depth_clear.depth, .stencil = per_pass_data.depth_clear.stencil };
+    std::array<VkRenderingAttachmentInfo, rend::constants::max_framebuffer_attachments> vk_colour_attachments{};
+    vulkan_helpers::convert_colour_attachments(per_pass_data.colour_attachments, vk_colour_attachments);
+    VkRenderingAttachmentInfo vk_depth_attachment{};
 
-    VkRect2D vk_render_area{};
-    vk_render_area.extent.width  = per_pass_data.render_area.w;
-    vk_render_area.extent.height = per_pass_data.render_area.h;
-
-    std::array<VkImageView, rend::constants::max_framebuffer_attachments> vk_image_views;
-    for(size_t i = 0; i < per_pass_data.attachments_count; ++i)
+    VkRenderingInfo vk_rendering_info =
     {
-        const auto& image_info = static_cast<const VulkanTexture*>(per_pass_data.attachments[i])->vk_image_info();
-        vk_image_views[i] = image_info.view;
-    }
-
-    VkRenderPassAttachmentBeginInfo attachment_begin_info =
-    {
-        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_ATTACHMENT_BEGIN_INFO,
+        .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
         .pNext = nullptr,
-        .attachmentCount = static_cast<uint32_t>(per_pass_data.attachments_count),
-        .pAttachments = vk_image_views.data()
+        .flags = 0,
+        .renderArea =
+        {
+            .offset = {.x = 0, .y = 0},
+            .extent = {.width = per_pass_data.render_area.w, .height = per_pass_data.render_area.h }
+        },
+        .layerCount = 1,
+        .viewMask = 0,
+        .colorAttachmentCount = per_pass_data.colour_attachment_count,
+        .pColorAttachments = vk_colour_attachments.data(),
+        .pDepthAttachment = nullptr,
+        .pStencilAttachment = nullptr
     };
 
-    // TODO Get clear values from Framebuffer per attachment
-    VkRenderPassBeginInfo vk_render_pass_begin_info{};
-    vk_render_pass_begin_info.sType           = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    vk_render_pass_begin_info.pNext           = &attachment_begin_info;
-    vk_render_pass_begin_info.renderPass      = static_cast<const VulkanRenderPass&>(render_pass).vk_handle();
-    vk_render_pass_begin_info.framebuffer     = static_cast<const VulkanFramebuffer*>(per_pass_data.framebuffer)->vk_handle();
-    vk_render_pass_begin_info.renderArea      = vk_render_area;
-    vk_render_pass_begin_info.clearValueCount = 2;
-    vk_render_pass_begin_info.pClearValues    = vk_clear_values.data();
+    if (per_pass_data.depth_attachment)
+    {
+        vk_depth_attachment = vulkan_helpers::convert_depthstencil_attachment(*per_pass_data.depth_attachment);
+        vk_rendering_info.pDepthAttachment = &vk_depth_attachment;
+        vk_rendering_info.pStencilAttachment = &vk_depth_attachment;
+    }
 
-    vkCmdBeginRenderPass(_vk_handle, &vk_render_pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBeginRendering(_vk_handle, &vk_rendering_info);
 }
 
-void VulkanCommandBuffer::end_render_pass(void) const
+void VulkanCommandBuffer::end_render(void)
 {
-    vkCmdEndRenderPass(_vk_handle);
-}
-
-void VulkanCommandBuffer::next_subpass(void) const
-{
-    vkCmdNextSubpass(_vk_handle, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdEndRendering(_vk_handle);
 }
 
 void VulkanCommandBuffer::pipeline_barrier(const PipelineBarrierInfo& info) const
 {
     const int C_BARRIERS_MAX = 64;
-    std::array<VkImageMemoryBarrier, C_BARRIERS_MAX> vk_image_memory_barriers;
+    std::array<VkImageMemoryBarrier2, C_BARRIERS_MAX> vk_image_memory_barriers{};
+
     for(size_t barrier_idx{ 0 }; barrier_idx < info.image_memory_barrier_count; ++barrier_idx)
     {
-        const auto& image_info = static_cast<VulkanTexture*>(info.image_memory_barriers[barrier_idx].image)->vk_image_info();
+        const auto* texture = static_cast<VulkanTexture*>(info.image_memory_barriers[barrier_idx].image);
+        const auto& image_info = texture->vk_image_info();
+        const VkImageAspectFlags aspect_mask = vulkan_helpers::find_image_aspects(vulkan_helpers::convert_format(texture->format()));
 
-        vk_image_memory_barriers[barrier_idx].sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        vk_image_memory_barriers[barrier_idx].pNext               = nullptr;
-        vk_image_memory_barriers[barrier_idx].srcAccessMask       = vulkan_helpers::convert_memory_accesses(info.image_memory_barriers[barrier_idx].src_accesses);
-        vk_image_memory_barriers[barrier_idx].dstAccessMask       = vulkan_helpers::convert_memory_accesses(info.image_memory_barriers[barrier_idx].dst_accesses);
-        vk_image_memory_barriers[barrier_idx].oldLayout           = vulkan_helpers::convert_image_layout(info.image_memory_barriers[barrier_idx].old_layout);
-        vk_image_memory_barriers[barrier_idx].newLayout           = vulkan_helpers::convert_image_layout(info.image_memory_barriers[barrier_idx].new_layout);
-        vk_image_memory_barriers[barrier_idx].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        vk_image_memory_barriers[barrier_idx].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        vk_image_memory_barriers[barrier_idx].image               = image_info.image;
-        vk_image_memory_barriers[barrier_idx].subresourceRange    =
+        ImageMemoryBarrier& rend_barrier = info.image_memory_barriers[barrier_idx];
+        VkImageMemoryBarrier2& vk_barrier = vk_image_memory_barriers[barrier_idx];
+
+        vk_barrier.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+        vk_barrier.pNext               = nullptr;
+        vk_barrier.srcStageMask        = vulkan_helpers::convert_pipeline_stages(rend_barrier.src_stages);
+        vk_barrier.dstStageMask        = vulkan_helpers::convert_pipeline_stages(rend_barrier.dst_stages);
+        vk_barrier.srcAccessMask       = vulkan_helpers::convert_memory_accesses(rend_barrier.src_accesses);
+        vk_barrier.dstAccessMask       = vulkan_helpers::convert_memory_accesses(rend_barrier.dst_accesses);
+        vk_barrier.oldLayout           = vulkan_helpers::convert_image_layout(rend_barrier.old_layout);
+        vk_barrier.newLayout           = vulkan_helpers::convert_image_layout(rend_barrier.new_layout);
+        vk_barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        vk_barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        vk_barrier.image               = image_info.image;
+        vk_barrier.subresourceRange    =
         {
-            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-            .baseMipLevel   = info.image_memory_barriers[barrier_idx].base_mip_level,
-            .levelCount     = info.image_memory_barriers[barrier_idx].mip_level_count,
-            .baseArrayLayer = info.image_memory_barriers[barrier_idx].base_layer,
-            .layerCount     = info.image_memory_barriers[barrier_idx].layers_count
+            .aspectMask     = aspect_mask,
+            .baseMipLevel   = rend_barrier.base_mip_level,
+            .levelCount     = rend_barrier.mip_level_count,
+            .baseArrayLayer = rend_barrier.base_layer,
+            .layerCount     = rend_barrier.layers_count
         };
     }
 
-    vkCmdPipelineBarrier(
-       _vk_handle,
-       vulkan_helpers::convert_pipeline_stages(info.src_stages),
-       vulkan_helpers::convert_pipeline_stages(info.dst_stages),
-       VK_DEPENDENCY_BY_REGION_BIT,
-       0, nullptr,
-       0, nullptr,
-       info.image_memory_barrier_count, vk_image_memory_barriers.data()
-    );
+    VkDependencyInfo dependency_info =
+    {
+        .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+        .pNext = nullptr,
+        .dependencyFlags = 0,
+        .memoryBarrierCount = 0,
+        .pMemoryBarriers = nullptr,
+        .bufferMemoryBarrierCount = 0,
+        .pBufferMemoryBarriers = nullptr,
+        .imageMemoryBarrierCount = info.image_memory_barrier_count,
+        .pImageMemoryBarriers = vk_image_memory_barriers.data()
+    };
+
+    vkCmdPipelineBarrier2(_vk_handle, &dependency_info);
 }

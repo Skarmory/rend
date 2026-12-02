@@ -70,11 +70,7 @@ public:
     VkSwapchainKHR        create_swapchain(VkSwapchainCreateInfoKHR& create_info) const;
     void                  destroy_swapchain(VkSwapchainKHR swapchain) const;
 
-    VkRenderPass          create_render_pass(VkRenderPassCreateInfo& create_info) const;
-    void                  destroy_render_pass(VkRenderPass render_pass) const;
 
-    VkFramebuffer         create_framebuffer(VkFramebufferCreateInfo& create_info) const;
-    void                  destroy_framebuffer(VkFramebuffer framebuffer) const;
 
     VkDescriptorPool      create_descriptor_pool(VkDescriptorPoolCreateInfo& create_info) const;
     void                  destroy_descriptor_pool(VkDescriptorPool pool) const;

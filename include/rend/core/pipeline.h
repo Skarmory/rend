@@ -7,6 +7,7 @@
 #include "rend/core/rend_defs.h"
 #include "rend/core/rend_object.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -18,11 +19,6 @@ class ShaderSet;
 
 struct PipelineInfo
 {
-    // Vertex Input State
-    //std::vector<VertexBindingInfo> vertex_binding_info{};
-    //VertexAttributeInfo vertex_attribute_infos[constants::max_vertex_attributes];
-    //uint32_t            vertex_attribute_info_count{ 0 };
-
     // Input Assembly State
     Topology topology{ Topology::TRIANGLE_LIST };
     bool     primitive_restart{ false };
@@ -30,11 +26,8 @@ struct PipelineInfo
     // Tessellation State
     uint32_t patch_control_points{ 0 };
 
-    // Viewport State
-    ViewportInfo viewport_info[constants::max_viewports];
-    uint32_t     viewport_info_count{ 0 };
-    ViewportInfo scissor_info[constants::max_scissors];
-    uint32_t     scissor_info_count{ 0 };
+    uint32_t viewport_info_count{ 0 };
+    uint32_t scissor_info_count{ 0 };
 
     RasteriserInfo     rasteriser_info{};
     MultisamplingInfo  multisampling_info{};
@@ -42,10 +35,13 @@ struct PipelineInfo
     ColourBlendingInfo colour_blending_info{};
     DynamicStates      dynamic_states{ (uint32_t)DynamicState::NONE };
 
-    //const PipelineLayout*  layout{ nullptr };
     ShaderSet* shader_set{ nullptr };
-    RenderPass* render_pass{ nullptr };
-    int32_t subpass{ 0 };
+
+    // DYNAMIC RENDERING
+    std::array<Format, constants::max_framebuffer_attachments> colour_attachment_formats;
+    uint32_t colour_attachment_formats_count{ 0 };
+    Format depth_format{ Format::INVALID };
+    Format stencil_format{ Format::INVALID };
 };
 
 class REND_API Pipeline : public GPUResource, public RendObject

@@ -20,7 +20,7 @@ class DescriptorSetLayout;
 
 struct PipelineLayoutInfo
 {
-    std::array<DescriptorSetLayout*, (int)DescriptorUpdateRate::Count> descriptor_set_layouts{ nullptr, nullptr, nullptr, nullptr, nullptr };
+    std::array<DescriptorSetLayout*, (int)DescriptorUpdateRate::Count> descriptor_set_layouts{};
     std::vector<PushConstantRange> push_constant_ranges;
 };
 

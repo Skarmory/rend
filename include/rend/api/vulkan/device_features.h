@@ -128,6 +128,23 @@ namespace rend
         SHADER_OUTPUT_LAYER,
         SUBGROUP_BROADCAST_DYNAMIC_ID,
 
+        // Since Vulkan 1.3
+        ROBUST_IMAGE_ACCESS,
+        INLINE_UNIFORM_BLOCK,
+        DESCRIPTOR_BINDING_INLINE_UNIFORM_BLOCK_UPDATE_AFTER_BIND,
+        PIPELINE_CREATION_CACHE_CONTROL,
+        PRIVATE_DATA,
+        SHADER_DEMOTE_TO_HELPER_INVOCATION,
+        SHADER_TERMINATE_INVOCATION,
+        SUBGROUP_SIZE_CONTROL,
+        COMPUTE_FULL_SUBGROUPS,
+        SYNCHRONIZATION2,
+        TEXTURE_COMPRESSION_ASTC_HDR,
+        SHADER_ZERO_INITIALIZE_WORKGROUP_MEMORY,
+        DYNAMIC_RENDERING,
+        SHADER_INTEGER_DOT_PRODUCT,
+        MAINTENANCE4,
+
         VK_1_0_FEATURES_START = ROBUST_BUFFER_ACCESS,
         VK_1_0_FEATURES_END = INHERITED_QUERIES,
         VK_1_0_FEATURES_COUNT = VK_1_0_FEATURES_END - VK_1_0_FEATURES_START,
@@ -136,7 +153,10 @@ namespace rend
         VK_1_1_FEATURES_COUNT = VK_1_1_FEATURES_END - VK_1_1_FEATURES_START,
         VK_1_2_FEATURES_START = SAMPLER_MIRROR_CLAMP_TO_EDGE,
         VK_1_2_FEATURES_END = SUBGROUP_BROADCAST_DYNAMIC_ID,
-        VK_1_2_FEATURES_COUNT = VK_1_2_FEATURES_END - VK_1_2_FEATURES_START
+        VK_1_2_FEATURES_COUNT = VK_1_2_FEATURES_END - VK_1_2_FEATURES_START,
+        VK_1_3_FEATURES_START = ROBUST_IMAGE_ACCESS,
+        VK_1_3_FEATURES_END = MAINTENANCE4,
+        VK_1_3_FEATURES_COUNT = VK_1_3_FEATURES_END - VK_1_3_FEATURES_START
     };
 
     struct PhysicalDeviceFeatures
@@ -144,6 +164,7 @@ namespace rend
         VkPhysicalDeviceFeatures vk_1_0_features{};
         VkPhysicalDeviceVulkan11Features vk_1_1_features{};
         VkPhysicalDeviceVulkan12Features vk_1_2_features{};
+        VkPhysicalDeviceVulkan13Features vk_1_3_features{};
 
         bool has_feature(DeviceFeature want) const;
         bool has_features(const std::vector<DeviceFeature>& want) const;

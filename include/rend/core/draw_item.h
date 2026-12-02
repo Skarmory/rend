@@ -4,14 +4,15 @@
 #include "rend/rend_api.h"
 #include "rend/core/rend_defs.h"
 
+#include <array>
 #include <glm/glm.hpp>
-#include <vector>
+#include <optional>
+#include <string>
 
 namespace rend
 {
 
 class DescriptorSet;
-class Framebuffer;
 class GPUBuffer;
 class Material;
 class Mesh;
@@ -24,14 +25,32 @@ class View;
 //    DescriptorSet* descriptor_set;
 //};
 
+struct Attachment
+{
+    const GPUTexture* texture;
+    LoadOp load_op;
+    StoreOp store_op;
+    ColourClear colour_clear_value;
+    DepthStencilClear depth_stencil_clear;
+};
+
+struct AttachmentInfo
+{
+    std::string name;
+    LoadOp load_op;
+    StoreOp store_op;
+    ColourClear colour_clear_value;
+    DepthStencilClear depth_stencil_clear;
+};
+
 struct PerPassData
 {
-    const Framebuffer* framebuffer{ nullptr };
-    const GPUTexture*  attachments[rend::constants::max_framebuffer_attachments];
-    size_t             attachments_count{ 0 };
-    ColourClear        colour_clear;
-    DepthStencilClear  depth_clear;
-    RenderArea         render_area;
+
+    RenderArea render_area;
+    std::array<Attachment, constants::max_framebuffer_attachments> colour_attachments;
+    uint32_t colour_attachment_count;
+    std::optional<Attachment> depth_attachment;
+    ViewportInfo viewport;
 };
 
 struct PerDrawData // Push constant

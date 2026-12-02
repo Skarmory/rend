@@ -78,7 +78,7 @@ VkSwapchainKHR Swapchain::vk_handle(void) const
     return _vk_swapchain;
 }
 
-const VulkanTexture& Swapchain::get_backbuffer(uint32_t backbuffer_idx) const
+VulkanTexture& Swapchain::get_backbuffer(uint32_t backbuffer_idx) const
 {
     auto handle = _backbuffer_resources.backbuffer_handles[backbuffer_idx];
     return *_backbuffer_resources.backbuffer_textures.get(handle);
@@ -106,9 +106,9 @@ StatusCode Swapchain::acquire(SwapchainAcquire& acquire_resource)
     core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, "SWAPCHAIN | Acquired image index: " + std::to_string(_image_idx));
 #endif
 
-    if(result != VK_SUCCESS)
+    if (result != VK_SUCCESS)
     {
-        if(result == VK_ERROR_OUT_OF_DATE_KHR)
+        if (result == VK_ERROR_OUT_OF_DATE_KHR)
         {
             return StatusCode::SWAPCHAIN_OUT_OF_DATE;
         }
@@ -204,7 +204,7 @@ StatusCode Swapchain::_create(void)
         .depth = 0,
         .use_size_ratio = true,
         .size_ratio = SizeRatio::FULL,
-        .mips = 0,
+        .mips = 1,
         .layers = 1,
         .format = get_format(),
         .layout = ImageLayout::UNDEFINED,

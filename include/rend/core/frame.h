@@ -15,7 +15,6 @@ class CommandBuffer;
 class DescriptorSet;
 class Semaphore;
 class Fence;
-class Framebuffer;
 class GPUBuffer;
 class GPUTexture;
 
@@ -29,14 +28,12 @@ struct REND_API FrameData
     Fence*         submit_fen{ nullptr };
     SwapchainAcquire acquire;
 
-    std::vector<Framebuffer*> framebuffers;
     std::vector<GPUTexture*>  render_targets;
     std::vector<GPUBuffer*>   staging_buffers_used;
     DescriptorSet* current_view_set{ nullptr };
     DescriptorSet* current_material_set{ nullptr };
 
     [[nodiscard]] GPUTexture*  find_render_target(const std::string& name) const;
-    [[nodiscard]] Framebuffer* find_framebuffer(const std::string& name) const;
 };
 
 }
