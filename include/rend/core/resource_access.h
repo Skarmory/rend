@@ -15,7 +15,6 @@ namespace rend
         COLOUR_ATTACHMENT_READ_WRITE,
         DEPTH_STENCIL_WRITE,
         DEPTH_STENCIL_READ,
-        DEPTH_STENCIL_READ_WRITE,
         SAMPLED_VERTEX,
         SAMPLED_FRAGMENT,
         SAMPLED_COMPUTE,
@@ -40,6 +39,8 @@ namespace rend
     };
 
     ResourceAccessInfo get_access_info(ResourceAccess resource_access);
+    ResourceAccess get_colour_attachment_access(LoadOp load_op);
+    ResourceAccess get_depth_attachment_access(bool is_readonly);
 }
 
 #endif

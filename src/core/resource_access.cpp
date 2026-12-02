@@ -62,15 +62,6 @@ ResourceAccessInfo rend::get_access_info(ResourceAccess resource_access)
                 .is_write = false
             };
 
-        case ResourceAccess::DEPTH_STENCIL_READ_WRITE:
-            return
-            {
-                .pipeline_stages = PipelineStage::PIPELINE_STAGE_EARLY_FRAGMENT_TEST | PipelineStage::PIPELINE_STAGE_LATE_FRAGMENT_TEST,
-                .memory_accesses = MemoryAccess::DEPTH_STENCIL_ATTACHMENT_READ | MemoryAccess::DEPTH_STENCIL_ATTACHMENT_WRITE,
-                .image_layout = ImageLayout::DEPTH_STENCIL_ATTACHMENT_READ_ONLY,
-                .is_write = false
-            };
-
         case ResourceAccess::SAMPLED_VERTEX:
             return
             {
@@ -181,4 +172,28 @@ ResourceAccessInfo rend::get_access_info(ResourceAccess resource_access)
     }
 
     throw std::runtime_error("Unexpected ResourceAccess type: COUNT");
+}
+
+ResourceAccess rend::get_colour_attachment_access(LoadOp load_op)
+{
+    switch (load_op)
+    {
+        case LoadOp::LOAD:
+            return ResourceAccess::COLOUR_ATTACHMENT_READ_WRITE;
+        case LoadOp::CLEAR:
+        case LoadOp::DONT_CARE:
+            return ResourceAccess::COLOUR_ATTACHMENT_WRITE;
+    }
+
+    throw std::runtime_error("Unknown colour attachment load op.");
+}
+
+ResourceAccess rend::get_depth_attachment_access(bool is_readonly)
+{
+    if (is_readonly)
+    {
+        return ResourceAccess::DEPTH_STENCIL_READ;
+    }
+
+    return ResourceAccess::DEPTH_STENCIL_WRITE;
 }

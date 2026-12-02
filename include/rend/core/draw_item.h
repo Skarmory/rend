@@ -34,15 +34,6 @@ struct Attachment
     DepthStencilClear depth_stencil_clear;
 };
 
-struct AttachmentInfo
-{
-    std::string name;
-    LoadOp load_op;
-    StoreOp store_op;
-    ColourClear colour_clear_value;
-    DepthStencilClear depth_stencil_clear;
-};
-
 struct PerPassData
 {
 
