@@ -26,6 +26,7 @@ namespace rend
         UNIFORM_READ_COMPUTE,
         TRANSFER_SRC,
         TRANSFER_DST,
+        ACQUIRE,
         PRESENT,
         COUNT
     };

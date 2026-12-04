@@ -161,6 +161,15 @@ ResourceAccessInfo rend::get_access_info(ResourceAccess resource_access)
                 .is_write = true 
             };
 
+        case ResourceAccess::ACQUIRE:
+            return
+            {
+                .pipeline_stages = PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
+                .memory_accesses = MemoryAccess::NO_ACCESS,
+                .image_layout = ImageLayout::UNDEFINED,
+                .is_write = false
+            };
+
         case ResourceAccess::PRESENT:
             return
             {
