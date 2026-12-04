@@ -15,6 +15,7 @@ namespace rend
     {
         std::string name;
         ResourceAccess access;
+        bool discard_content{};
     };
 }
 

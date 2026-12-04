@@ -17,6 +17,8 @@ namespace rend
         ColourClear colour_clear_value;
         DepthStencilClear depth_stencil_clear;
         bool is_readonly{ false };
+
+        bool discards_content(void) const;
     };
 }
 

@@ -3,12 +3,15 @@
 
 #pragma once
 
-#include "rend_constants.h"
-#include "rend_object.h"
+#include "rend/core/rend_constants.h"
+#include "rend/core/rend_object.h"
+#include "rend/core/barrier.h"
 
 #include <array>
+#include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 namespace rend
 {
@@ -32,14 +35,22 @@ namespace rend
         ~RenderGraph(void) = default;
 
         std::string_view get_name(void) const;
+        std::span<const RenderPass* const> get_render_passes(void) const;
         void on_frame_begin(void);
         void execute(const FrameData& frame_data);
+
+    /* methods*/
+    private:
+        void _compile(void);
 
     /* members */
     private:
         std::string m_name;
         std::array<RenderPass*, constants::max_render_graph_passes> m_render_passes{};
         uint32_t m_render_passes_count{ 0 };
+
+        std::array<std::vector<ResourceBarrier>, constants::max_render_graph_passes> m_render_pass_barriers{};
+        std::vector<ResourceBarrier> m_final_barriers;
     };
 }
 

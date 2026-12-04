@@ -25,18 +25,25 @@ RenderPass::RenderPass(const std::string& name, const RenderPassInfo& info)
     for (uint32_t i = 0; i < m_colour_attachment_infos_count; ++i)
     {
         const auto& attach_info = m_colour_attachment_infos[i];
-        _add_resource_usage(attach_info.name, rend::get_colour_attachment_access(attach_info.load_op));
+        _add_resource_usage(
+            attach_info.name,
+            rend::get_colour_attachment_access(attach_info.load_op),
+            attach_info.discards_content());
     }
 
     if (m_depth_attachment_info)
     {
-        _add_resource_usage(m_depth_attachment_info->name, rend::get_depth_attachment_access(m_depth_attachment_info->is_readonly));
+        _add_resource_usage(
+            m_depth_attachment_info->name,
+            rend::get_depth_attachment_access(m_depth_attachment_info->is_readonly),
+            m_depth_attachment_info->discards_content());
     }
 
     for (uint32_t i = 0; i < info.resource_usage_infos_count; ++i)
     {
+        // Explicit resource usage should not discard content.
         const auto& usage_info = info.resource_usage_infos[i];
-        _add_resource_usage(usage_info.name, usage_info.access);
+        _add_resource_usage(usage_info.name, usage_info.access, false);
     }
 
     // A pass only needs its own descriptor set if it has pass-specific resources (e.g. a shadow map it samples).
@@ -60,7 +67,7 @@ RenderPass::RenderPass(const std::string& name, const RenderPassInfo& info)
     m_descriptor_set->write_bindings();
 }
 
-void RenderPass::_add_resource_usage(const std::string& name, ResourceAccess access)
+void RenderPass::_add_resource_usage(const std::string& name, ResourceAccess access, bool should_discard_content)
 {
     if (m_resource_usage_infos_count >= m_resource_usage_infos.size())
     {
@@ -77,7 +84,13 @@ void RenderPass::_add_resource_usage(const std::string& name, ResourceAccess acc
         }
     }
 
-    m_resource_usage_infos[m_resource_usage_infos_count] = { name, access };
+    m_resource_usage_infos[m_resource_usage_infos_count] =
+    {
+        .name = name,
+        .access = access,
+        .discard_content = should_discard_content
+    };
+
     ++m_resource_usage_infos_count;
 }
 

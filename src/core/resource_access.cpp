@@ -1,8 +1,38 @@
 #include "rend/core/resource_access.h"
 
+#include <array>
 #include <stdexcept>
 
 using namespace rend;
+
+namespace
+{
+    constexpr std::array<std::string_view, static_cast<size_t>(ResourceAccess::COUNT)> resource_access_names =
+    {
+        "UNDEFINED",
+        "COLOUR_ATTACHMENT_WRITE",
+        "COLOUR_ATTACHMENT_READ",
+        "COLOUR_ATTACHMENT_READ_WRITE",
+        "DEPTH_STENCIL_WRITE",
+        "DEPTH_STENCIL_READ",
+        "SAMPLED_VERTEX",
+        "SAMPLED_FRAGMENT",
+        "SAMPLED_COMPUTE",
+        "STORAGE_READ_COMPUTE",
+        "STORAGE_WRITE_COMPUTE",
+        "STORAGE_READ_WRITE_COMPUTE",
+        "UNIFORM_READ_VERTEX",
+        "UNIFORM_READ_FRAGMENT",
+        "UNIFORM_READ_COMPUTE",
+        "TRANSFER_SRC",
+        "TRANSFER_DST",
+        "ACQUIRE",
+        "PRESENT",
+    };
+
+    static_assert(resource_access_names[static_cast<uint32_t>(ResourceAccess::COUNT) - 1] == "PRESENT");
+}
+
 
 ResourceAccessInfo rend::get_access_info(ResourceAccess resource_access)
 {
@@ -205,4 +235,9 @@ ResourceAccess rend::get_depth_attachment_access(bool is_readonly)
     }
 
     return ResourceAccess::DEPTH_STENCIL_WRITE;
+}
+
+std::string_view rend::to_string(ResourceAccess resource_access)
+{
+    return ::resource_access_names[static_cast<uint32_t>(resource_access)];
 }

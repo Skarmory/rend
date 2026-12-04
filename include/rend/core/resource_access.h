@@ -3,7 +3,9 @@
 
 #pragma once
 
-#include "rend_defs.h"
+#include "rend/core/rend_defs.h"
+
+#include <string_view>
 
 namespace rend
 {
@@ -42,6 +44,7 @@ namespace rend
     ResourceAccessInfo get_access_info(ResourceAccess resource_access);
     ResourceAccess get_colour_attachment_access(LoadOp load_op);
     ResourceAccess get_depth_attachment_access(bool is_readonly);
+    std::string_view to_string(ResourceAccess resource_access);
 }
 
 #endif
