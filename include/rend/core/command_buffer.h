@@ -47,7 +47,7 @@ public:
     virtual void bind_pipeline(PipelineBindPoint bind_point, const Pipeline& pipeline) = 0;
     virtual void bind_vertex_buffer(const GPUBuffer& vertex_buffer) = 0;
     virtual void bind_index_buffer(const GPUBuffer& index_buffer) = 0;
-    virtual void blit(const GPUTexture& src, const GPUTexture& dst) = 0;
+    virtual void blit(const GPUTexture& src, const GPUTexture& dst, ImageLayout src_layout, ImageLayout dst_layout) = 0;
     virtual void copy(const GPUBuffer& src, const GPUBuffer& dst, const BufferBufferCopyInfo& info) = 0;
     virtual void copy(const GPUBuffer& src, const GPUTexture& dst, const BufferImageCopyInfo& info) = 0;
     virtual void copy(const GPUTexture& src, const GPUTexture& dst, const ImageImageCopyInfo& info) = 0;
@@ -60,7 +60,8 @@ public:
     virtual void set_scissors(const std::vector<ViewportInfo>& scissors) = 0;
     virtual void begin_render(const PerPassData& per_pass_data) = 0;
     virtual void end_render(void) = 0;
-    virtual void transition_image(GPUTexture& texture, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout new_layout) const = 0;
+    virtual void transition_image(GPUTexture& texture, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout old_layout, ImageLayout new_layout) const = 0;
+    virtual void pipeline_barrier(const PipelineBarrierInfo& info) const = 0;
 
 protected:
     const Pipeline* m_bound_pipeline{ nullptr };

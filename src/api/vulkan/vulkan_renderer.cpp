@@ -341,13 +341,6 @@ void VulkanRenderer::end_frame(void)
         render_graph.execute(frame_res);
     }
 
-    // The swapchain image must be in the present layout before it is presented.
-    draw_cmd->transition_image(
-        *frame_res.backbuffer_texture,
-        PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
-        PipelineStage::PIPELINE_STAGE_BOTTOM_OF_PIPE,
-        ImageLayout::PRESENT);
-
     draw_cmd->end();
 
     _device_context->queue_submit(
@@ -391,7 +384,12 @@ void VulkanRenderer::load_texture(GPUTexture& texture)
             auto* cmd = static_cast<VulkanCommandBuffer*>(frame_res.load_cmd);
             void* mapped = nullptr;
 
-            transition(texture, PipelineStage::PIPELINE_STAGE_TOP_OF_PIPE, PipelineStage::PIPELINE_STAGE_TRANSFER, ImageLayout::TRANSFER_DST);
+            transition(
+                texture,
+                PipelineStage::PIPELINE_STAGE_NONE,
+                PipelineStage::PIPELINE_STAGE_TRANSFER,
+                ImageLayout::UNDEFINED,
+                ImageLayout::TRANSFER_DST);
 
             auto  staging_buffer_h = _staging_buffers.acquire();
             VulkanBuffer* staging_buffer = _staging_buffers.get(staging_buffer_h);
@@ -411,14 +409,20 @@ void VulkanRenderer::load_texture(GPUTexture& texture)
                 .image_width    = texture.width(),
                 .image_height   = texture.height(),
                 .image_depth    = texture.depth(),
-                .image_layout   = texture.layout(),
+                .image_layout   = ImageLayout::TRANSFER_DST,
                 .mip_level      = 0,
                 .base_layer     = 0,
                 .layer_count    = texture.layers()
             };
 
             cmd->copy(*staging_buffer, texture, info);
-            transition(texture, PipelineStage::PIPELINE_STAGE_TRANSFER, PipelineStage::PIPELINE_STAGE_FRAGMENT_SHADER, ImageLayout::SHADER_READ_ONLY);
+
+            transition(
+                texture,
+                PipelineStage::PIPELINE_STAGE_TRANSFER,
+                PipelineStage::PIPELINE_STAGE_FRAGMENT_SHADER,
+                ImageLayout::TRANSFER_DST,
+                ImageLayout::SHADER_READ_ONLY);
 
             frame_res.staging_buffers_used.push_back(staging_buffer);
         });
@@ -468,11 +472,11 @@ void VulkanRenderer::load_buffer(GPUBuffer& buffer)
         });
 }
 
-void VulkanRenderer::transition(GPUTexture& texture, PipelineStages src, PipelineStages dst, ImageLayout final_layout)
+void VulkanRenderer::transition(GPUTexture& texture, PipelineStages src, PipelineStages dst, ImageLayout old_layout, ImageLayout new_layout)
 {
     FrameData& frame_res = _frame_datas[_current_frame];
     auto* vk_cmd = static_cast<VulkanCommandBuffer*>(frame_res.load_cmd);
-    vk_cmd->transition_image(texture, src, dst, final_layout);
+    vk_cmd->transition_image(texture, src, dst, old_layout, new_layout);
 }
 
 void VulkanRenderer::write_descriptor_bindings(const DescriptorSet& descriptor_set)

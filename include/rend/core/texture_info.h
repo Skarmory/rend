@@ -17,7 +17,6 @@ namespace rend
         uint32_t mips{ 0 };
         uint32_t layers{ 0 };
         Format format{ Format::R8G8B8A8 };
-        ImageLayout layout{ ImageLayout::UNDEFINED };
         MSAASamples samples{ MSAASamples::MSAA_1X };
         ImageUsage usage{ ImageUsage::NONE };
     };

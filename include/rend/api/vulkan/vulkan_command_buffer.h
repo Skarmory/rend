@@ -32,7 +32,7 @@ public:
     void bind_pipeline(PipelineBindPoint bind_point, const Pipeline& pipeline) override;
     void bind_vertex_buffer(const GPUBuffer& vertex_buffer) override;
     void bind_index_buffer(const GPUBuffer& index_buffer) override;
-    void blit(const GPUTexture& src, const GPUTexture& dst) override;
+    void blit(const GPUTexture& src, const GPUTexture& dst, ImageLayout src_layout, ImageLayout dst_layout) override;
     void copy(const GPUBuffer& src, const GPUBuffer& dst, const BufferBufferCopyInfo& info) override;
     void copy(const GPUBuffer& src, const GPUTexture& dst, const BufferImageCopyInfo& info) override;
     void copy(const GPUTexture& src, const GPUTexture& dst, const ImageImageCopyInfo& info) override;
@@ -45,14 +45,13 @@ public:
     void set_scissors(const std::vector<ViewportInfo>& scissors) override;
     void begin_render(const PerPassData& per_pass_data) override;
     void end_render(void) override;
-    void transition_image(GPUTexture& texture, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout new_layout) const override;
+    void transition_image(GPUTexture& texture, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout old_layout, ImageLayout new_layout) const override;
+    void pipeline_barrier(const PipelineBarrierInfo& info) const;
 
     // Vulkan-specific
     VkCommandBuffer vk_handle(void) const;
-    void transition_image(GPUTexture& texture, ImageLayout layout, uint32_t mips, uint32_t layers, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout new_layout) const;
     bool begin(void);
     void end(void);
-    void pipeline_barrier(const PipelineBarrierInfo& info) const;
 
 private:
     VkCommandBuffer _vk_handle{ VK_NULL_HANDLE };

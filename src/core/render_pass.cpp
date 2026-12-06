@@ -9,20 +9,47 @@
 
 #include <cassert>
 #include <sstream>
+#include <stdexcept>
 
 using namespace rend;
 
-RenderPass::RenderPass(const std::string& name, RenderPassInfo info)
+RenderPass::RenderPass(const std::string& name, const RenderPassInfo& info)
     :
-        m_name(name),
-        m_info(std::move(info))
+    m_name(name),
+    m_colour_attachment_infos(info.colour_attachment_info),
+    m_depth_attachment_info(info.depth_attachment_info),
+    m_colour_attachment_infos_count(info.colour_attachment_info_count)
 {
     m_draw_items.reserve(128);
 
-    // A pass only needs its own descriptor set if it has pass-specific resources (e.g. a shadow map it samples).
-    if (m_info.descriptor_set_layout == nullptr)
+    for (uint32_t i = 0; i < m_colour_attachment_infos_count; ++i)
     {
-        assert(m_info.descriptors_count == 0);
+        const auto& attach_info = m_colour_attachment_infos[i];
+        _add_resource_usage(
+            attach_info.name,
+            rend::get_colour_attachment_access(attach_info.load_op),
+            attach_info.discards_content());
+    }
+
+    if (m_depth_attachment_info)
+    {
+        _add_resource_usage(
+            m_depth_attachment_info->name,
+            rend::get_depth_attachment_access(m_depth_attachment_info->is_readonly),
+            m_depth_attachment_info->discards_content());
+    }
+
+    for (uint32_t i = 0; i < info.resource_usage_infos_count; ++i)
+    {
+        // Explicit resource usage should not discard content.
+        const auto& usage_info = info.resource_usage_infos[i];
+        _add_resource_usage(usage_info.name, usage_info.access, false);
+    }
+
+    // A pass only needs its own descriptor set if it has pass-specific resources (e.g. a shadow map it samples).
+    if (info.descriptor_set_layout == nullptr)
+    {
+        assert(info.descriptors_count == 0);
         return;
     }
 
@@ -31,18 +58,50 @@ RenderPass::RenderPass(const std::string& name, RenderPassInfo info)
     std::stringstream sstream;
     sstream << m_name << " descriptor set";
 
-    m_descriptor_set = renderer.create_descriptor_set(sstream.str(), *m_info.descriptor_set_layout);
-    for (int i = 0; i < m_info.descriptors_count; ++i)
+    m_descriptor_set = renderer.create_descriptor_set(sstream.str(), *info.descriptor_set_layout);
+    for (int i = 0; i < info.descriptors_count; ++i)
     {
-        m_descriptor_set->bind_resource(m_info.descriptors[i]);
+        m_descriptor_set->bind_resource(info.descriptors[i]);
     }
 
     m_descriptor_set->write_bindings();
 }
 
+void RenderPass::_add_resource_usage(const std::string& name, ResourceAccess access, bool should_discard_content)
+{
+    if (m_resource_usage_infos_count >= m_resource_usage_infos.size())
+    {
+        assert(false && "RenderPass has more resource usages than max_resource_usages_per_pass");
+        throw std::runtime_error("RenderPass '" + m_name + "' has more resource usages than max_resource_usages_per_pass");
+    }
+
+    for (auto& usage : get_resource_usage_infos())
+    {
+        if (usage.name == name)
+        {
+            assert(false && "Duplicate resource usage in render pass");
+            throw std::runtime_error("Duplicate resource usage in render pass: '" + name + "'");
+        }
+    }
+
+    m_resource_usage_infos[m_resource_usage_infos_count] =
+    {
+        .name = name,
+        .access = access,
+        .discard_content = should_discard_content
+    };
+
+    ++m_resource_usage_infos_count;
+}
+
 std::string_view RenderPass::get_name(void) const
 {
     return m_name;
+}
+
+std::span<const ResourceUsageInfo> RenderPass::get_resource_usage_infos(void) const
+{
+    return std::span<const ResourceUsageInfo>(m_resource_usage_infos).first(m_resource_usage_infos_count);
 }
 
 void RenderPass::add_draw_item(const DrawItem& draw_item, const DrawPass& draw_pass)
@@ -57,9 +116,6 @@ void RenderPass::on_frame_begin(void)
 
 void RenderPass::execute(CommandBuffer& cmd) const
 {
-    // Dynamic rendering has no render pass to change image layouts for us, so do it explicitly.
-    _transition_attachments(cmd);
-
     auto pass_data = _construct_per_pass_data();
     cmd.begin_render(pass_data);
 
@@ -114,45 +170,24 @@ void RenderPass::execute(CommandBuffer& cmd) const
     cmd.end_render();
 }
 
-// TODO: Move this into the render graph once it tracks resource usage across passes.
-void RenderPass::_transition_attachments(CommandBuffer& cmd) const
-{
-    auto& renderer = Renderer::get_instance();
-
-    // Colour: the swapchain acquire semaphore waits at colour output, so start the barrier there to chain with it.
-    for (uint32_t colour_target_idx = 0; colour_target_idx < m_info.colour_attachment_info_count; ++colour_target_idx)
-    {
-        auto* texture = renderer.get_texture(m_info.colour_attachment_info[colour_target_idx].name);
-        cmd.transition_image(
-            *texture,
-            PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
-            PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
-            ImageLayout::COLOUR_ATTACHMENT);
-    }
-
-    // Depth: also orders this frame's depth writes after the previous frame's, as the depth target is shared.
-    if (m_info.depth_attachment_info)
-    {
-        const PipelineStages depth_stages = PipelineStage::PIPELINE_STAGE_EARLY_FRAGMENT_TEST | PipelineStage::PIPELINE_STAGE_LATE_FRAGMENT_TEST;
-        auto* texture = renderer.get_texture(m_info.depth_attachment_info->name);
-        cmd.transition_image(*texture, depth_stages, depth_stages, ImageLayout::DEPTH_STENCIL_ATTACHMENT);
-    }
-}
-
 PerPassData RenderPass::_construct_per_pass_data() const
 {
     auto& renderer = Renderer::get_instance();
 
     PerPassData per_pass_data =
     {
-        .colour_attachment_count = m_info.colour_attachment_info_count
+        .colour_attachment_count = m_colour_attachment_infos_count
     };
 
     GPUTexture* texture = nullptr;
-    for (int colour_target_idx = 0; colour_target_idx < m_info.colour_attachment_info_count; ++colour_target_idx)
+
+    for (int colour_target_idx = 0; colour_target_idx < m_colour_attachment_infos_count; ++colour_target_idx)
     {
-        auto& attachment_info = m_info.colour_attachment_info[colour_target_idx];
+        auto& attachment_info = m_colour_attachment_infos[colour_target_idx];
         texture = renderer.get_texture(attachment_info.name);
+
+        auto access = get_colour_attachment_access(attachment_info.load_op);
+        auto access_info = get_access_info(access);
 
         per_pass_data.colour_attachments[colour_target_idx] =
         {
@@ -160,22 +195,29 @@ PerPassData RenderPass::_construct_per_pass_data() const
             .load_op = attachment_info.load_op,
             .store_op = attachment_info.store_op,
             .colour_clear_value = attachment_info.colour_clear_value,
+            .image_layout = access_info.image_layout
         };
 
     }
 
-    if (m_info.depth_attachment_info)
+    if (m_depth_attachment_info)
     {
-        texture = renderer.get_texture(m_info.depth_attachment_info->name);
+        texture = renderer.get_texture(m_depth_attachment_info->name);
+
+        auto access = get_depth_attachment_access(m_depth_attachment_info->is_readonly);
+        auto access_info = get_access_info(access);
 
         per_pass_data.depth_attachment =
         {
             .texture = texture,
-            .load_op = m_info.depth_attachment_info->load_op,
-            .store_op = m_info.depth_attachment_info->store_op,
-            .depth_stencil_clear = m_info.depth_attachment_info->depth_stencil_clear
+            .load_op = m_depth_attachment_info->load_op,
+            .store_op = m_depth_attachment_info->store_op,
+            .depth_stencil_clear = m_depth_attachment_info->depth_stencil_clear,
+            .image_layout = access_info.image_layout
         };
     }
+
+    assert(texture != nullptr && "Construct per pass data: texture is null");
 
     per_pass_data.render_area =
     {

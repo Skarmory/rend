@@ -21,6 +21,8 @@ namespace constants
     constexpr size_t max_material_draw_pass{ 8 };
     constexpr size_t max_descriptor_set_bindings{ 32 };
     constexpr size_t max_render_graph_passes{ 32 };
+    constexpr size_t max_explicit_resource_usages_per_pass{ 16 };
+    constexpr size_t max_resource_usages_per_pass{ max_framebuffer_attachments + max_explicit_resource_usages_per_pass + 1 };
 
     constexpr std::string_view C_BACKBUFFER_NAME = "backbuffer";
 }
