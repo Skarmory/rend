@@ -341,13 +341,6 @@ void VulkanRenderer::end_frame(void)
         render_graph.execute(frame_res);
     }
 
-    // The swapchain image must be in the present layout before it is presented.
-    draw_cmd->transition_image(
-        *frame_res.backbuffer_texture,
-        PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
-        PipelineStage::PIPELINE_STAGE_BOTTOM_OF_PIPE,
-        ImageLayout::PRESENT);
-
     draw_cmd->end();
 
     _device_context->queue_submit(

@@ -46,13 +46,13 @@ public:
     void begin_render(const PerPassData& per_pass_data) override;
     void end_render(void) override;
     void transition_image(GPUTexture& texture, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout new_layout) const override;
+    void pipeline_barrier(const PipelineBarrierInfo& info) const;
 
     // Vulkan-specific
     VkCommandBuffer vk_handle(void) const;
     void transition_image(GPUTexture& texture, ImageLayout layout, uint32_t mips, uint32_t layers, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout new_layout) const;
     bool begin(void);
     void end(void);
-    void pipeline_barrier(const PipelineBarrierInfo& info) const;
 
 private:
     VkCommandBuffer _vk_handle{ VK_NULL_HANDLE };

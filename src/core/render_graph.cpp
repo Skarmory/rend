@@ -1,11 +1,16 @@
 #include "rend/core/render_graph.h"
 
 #include "rend/core/barrier.h"
+#include "rend/core/command_buffer.h"
 #include "rend/core/frame.h"
+#include "rend/core/gpu_texture.h"
 #include "rend/core/render_pass.h"
+#include "rend/core/renderer.h"
 #include "rend/core/resource_usage.h"
 #include "rend/core/logging/log_defs.h"
 #include "rend/core/logging/log_manager.h"
+
+#include <cassert>
 
 using namespace rend;
 
@@ -54,11 +59,16 @@ void RenderGraph::on_frame_begin(void)
 
 void RenderGraph::execute(const FrameData& frame_data)
 {
-    for (int i = 0; i < m_render_passes_count; ++i)
+    for (uint32_t pass_idx = 0; pass_idx < m_render_passes_count; ++pass_idx)
     {
-        auto* render_pass = m_render_passes[i];
+        auto& resource_barriers = m_render_pass_barriers[pass_idx];
+        _execute_pass_barriers(resource_barriers, *frame_data.draw_cmd);
+
+        auto* render_pass = m_render_passes[pass_idx];
         render_pass->execute(*frame_data.draw_cmd);
     }
+
+    _execute_pass_barriers(m_final_barriers, *frame_data.draw_cmd);
 }
 
 void RenderGraph::_compile(void)
@@ -157,4 +167,50 @@ void RenderGraph::_compile(void)
     {
         core::logging::LogManager::write(core::logging::C_RENDERER_LOG_CHANNEL_NAME, log_prefix + "final: " + barrier_to_string(barrier));
     }
+}
+
+void RenderGraph::_execute_pass_barriers(std::span<ResourceBarrier> resource_barriers, CommandBuffer& cmd) const
+{
+    if (resource_barriers.size() == 0)
+    {
+        return;
+    }
+
+    assert(resource_barriers.size() <= constants::max_resource_usages_per_pass && "Execute pass barriers: too many resources.");
+
+    const auto& rr = Renderer::get_instance();
+    std::array<ImageMemoryBarrier, constants::max_resource_usages_per_pass> image_barriers{};
+
+    for (int i = 0; i < resource_barriers.size(); ++i)
+    {
+        const auto& resource_barrier = resource_barriers[i];
+        auto* texture = rr.get_texture(resource_barrier.resource_name);
+        auto src_access_info = get_access_info(resource_barrier.src_access);
+        auto dst_access_info = get_access_info(resource_barrier.dst_access);
+
+        assert(texture != nullptr && "Execute pass barriers: null texture.");
+
+        image_barriers[i] =
+        {
+            .src_stages = src_access_info.pipeline_stages,
+            .dst_stages = dst_access_info.pipeline_stages,
+            .src_accesses = src_access_info.is_write ? src_access_info.memory_accesses : MemoryAccess::NO_ACCESS,
+            .dst_accesses = dst_access_info.memory_accesses,
+            .old_layout = resource_barrier.discard_content ? ImageLayout::UNDEFINED : src_access_info.image_layout,
+            .new_layout = dst_access_info.image_layout,
+            .image = texture,
+            .mip_level_count = texture->mips(),
+            .base_mip_level = 0,
+            .layers_count = texture->layers(),
+            .base_layer = 0
+        };
+    }
+
+    PipelineBarrierInfo barrier_info
+    {
+        .image_memory_barriers = image_barriers.data(),
+        .image_memory_barrier_count = static_cast<uint32_t>(resource_barriers.size())
+    };
+
+    cmd.pipeline_barrier(barrier_info);
 }

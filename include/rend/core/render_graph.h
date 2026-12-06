@@ -15,6 +15,7 @@
 
 namespace rend
 {
+    class CommandBuffer;
     class RenderPass;
     struct FrameData;
 
@@ -42,6 +43,7 @@ namespace rend
     /* methods*/
     private:
         void _compile(void);
+        void _execute_pass_barriers(std::span<ResourceBarrier> resource_barriers, CommandBuffer& cmd) const;
 
     /* members */
     private:

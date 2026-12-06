@@ -116,9 +116,6 @@ void RenderPass::on_frame_begin(void)
 
 void RenderPass::execute(CommandBuffer& cmd) const
 {
-    // Dynamic rendering has no render pass to change image layouts for us, so do it explicitly.
-    _transition_attachments(cmd);
-
     auto pass_data = _construct_per_pass_data();
     cmd.begin_render(pass_data);
 
@@ -171,31 +168,6 @@ void RenderPass::execute(CommandBuffer& cmd) const
     }
 
     cmd.end_render();
-}
-
-// TODO: Move this into the render graph once it tracks resource usage across passes.
-void RenderPass::_transition_attachments(CommandBuffer& cmd) const
-{
-    auto& renderer = Renderer::get_instance();
-
-    // Colour: the swapchain acquire semaphore waits at colour output, so start the barrier there to chain with it.
-    for (uint32_t colour_target_idx = 0; colour_target_idx < m_colour_attachment_infos_count; ++colour_target_idx)
-    {
-        auto* texture = renderer.get_texture(m_colour_attachment_infos[colour_target_idx].name);
-        cmd.transition_image(
-            *texture,
-            PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
-            PipelineStage::PIPELINE_STAGE_COLOUR_OUTPUT,
-            ImageLayout::COLOUR_ATTACHMENT);
-    }
-
-    // Depth: also orders this frame's depth writes after the previous frame's, as the depth target is shared.
-    if (m_depth_attachment_info)
-    {
-        const PipelineStages depth_stages = PipelineStage::PIPELINE_STAGE_EARLY_FRAGMENT_TEST | PipelineStage::PIPELINE_STAGE_LATE_FRAGMENT_TEST;
-        auto* texture = renderer.get_texture(m_depth_attachment_info->name);
-        cmd.transition_image(*texture, depth_stages, depth_stages, ImageLayout::DEPTH_STENCIL_ATTACHMENT);
-    }
 }
 
 PerPassData RenderPass::_construct_per_pass_data() const

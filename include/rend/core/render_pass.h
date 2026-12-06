@@ -65,7 +65,6 @@ namespace rend
     private:
         void _add_resource_usage(const std::string& name, ResourceAccess access, bool should_discard_content);
         PerPassData _construct_per_pass_data(void) const;
-        void _transition_attachments(CommandBuffer& cmd) const;
 
     private:
         std::string m_name;
