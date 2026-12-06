@@ -180,10 +180,14 @@ PerPassData RenderPass::_construct_per_pass_data() const
     };
 
     GPUTexture* texture = nullptr;
+
     for (int colour_target_idx = 0; colour_target_idx < m_colour_attachment_infos_count; ++colour_target_idx)
     {
         auto& attachment_info = m_colour_attachment_infos[colour_target_idx];
         texture = renderer.get_texture(attachment_info.name);
+
+        auto access = get_colour_attachment_access(attachment_info.load_op);
+        auto access_info = get_access_info(access);
 
         per_pass_data.colour_attachments[colour_target_idx] =
         {
@@ -191,6 +195,7 @@ PerPassData RenderPass::_construct_per_pass_data() const
             .load_op = attachment_info.load_op,
             .store_op = attachment_info.store_op,
             .colour_clear_value = attachment_info.colour_clear_value,
+            .image_layout = access_info.image_layout
         };
 
     }
@@ -199,14 +204,20 @@ PerPassData RenderPass::_construct_per_pass_data() const
     {
         texture = renderer.get_texture(m_depth_attachment_info->name);
 
+        auto access = get_depth_attachment_access(m_depth_attachment_info->is_readonly);
+        auto access_info = get_access_info(access);
+
         per_pass_data.depth_attachment =
         {
             .texture = texture,
             .load_op = m_depth_attachment_info->load_op,
             .store_op = m_depth_attachment_info->store_op,
-            .depth_stencil_clear = m_depth_attachment_info->depth_stencil_clear
+            .depth_stencil_clear = m_depth_attachment_info->depth_stencil_clear,
+            .image_layout = access_info.image_layout
         };
     }
+
+    assert(texture != nullptr && "Construct per pass data: texture is null");
 
     per_pass_data.render_area =
     {

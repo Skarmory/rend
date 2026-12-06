@@ -27,21 +27,22 @@ class View;
 
 struct Attachment
 {
-    const GPUTexture* texture;
-    LoadOp load_op;
-    StoreOp store_op;
-    ColourClear colour_clear_value;
-    DepthStencilClear depth_stencil_clear;
+    const GPUTexture* texture{ nullptr };
+    LoadOp load_op{ LoadOp::DONT_CARE };
+    StoreOp store_op{ StoreOp::DONT_CARE };
+    ColourClear colour_clear_value{};
+    DepthStencilClear depth_stencil_clear{};
+    ImageLayout image_layout{ ImageLayout::UNDEFINED };
 };
 
 struct PerPassData
 {
 
-    RenderArea render_area;
-    std::array<Attachment, constants::max_framebuffer_attachments> colour_attachments;
-    uint32_t colour_attachment_count;
+    RenderArea render_area{};
+    std::array<Attachment, constants::max_framebuffer_attachments> colour_attachments{};
+    uint32_t colour_attachment_count{ 0 };
     std::optional<Attachment> depth_attachment;
-    ViewportInfo viewport;
+    ViewportInfo viewport{};
 };
 
 struct PerDrawData // Push constant
