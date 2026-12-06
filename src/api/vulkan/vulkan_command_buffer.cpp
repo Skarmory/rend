@@ -124,21 +124,21 @@ void VulkanCommandBuffer::bind_index_buffer(const GPUBuffer& index_buffer)
     vkCmdBindIndexBuffer(_vk_handle, index_buffer_info.buffer, offset, VK_INDEX_TYPE_UINT32);
 }
 
-void VulkanCommandBuffer::blit(const GPUTexture& src, const GPUTexture& dst)
+void VulkanCommandBuffer::blit(const GPUTexture& src, const GPUTexture& dst, ImageLayout src_layout, ImageLayout dst_layout)
 {
     const auto& src_image_info = static_cast<const VulkanTexture&>(src).vk_image_info();
     const auto& dst_image_info = static_cast<const VulkanTexture&>(dst).vk_image_info();
 
-    VkImageBlit blit;
+    VkImageBlit blit{};
     blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    blit.srcSubresource.mipLevel = 1;
+    blit.srcSubresource.mipLevel = 0;
     blit.srcSubresource.baseArrayLayer = 0;
     blit.srcSubresource.layerCount = 1;
     blit.srcOffsets[0] = { .x = 0, .y = 0, .z = 0 };
     blit.srcOffsets[1] = { .x = static_cast<int32_t>(src.width()), .y = static_cast<int32_t>(src.height()), .z = 0 };
 
     blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    blit.dstSubresource.mipLevel = 1;
+    blit.dstSubresource.mipLevel = 0;
     blit.dstSubresource.baseArrayLayer = 0;
     blit.dstSubresource.layerCount = 1;
     blit.dstOffsets[0] = { .x = 0, .y = 0, .z = 0 };
@@ -147,9 +147,9 @@ void VulkanCommandBuffer::blit(const GPUTexture& src, const GPUTexture& dst)
     vkCmdBlitImage(
         _vk_handle,
         src_image_info.image,
-        vulkan_helpers::convert_image_layout(src.layout()),
+        vulkan_helpers::convert_image_layout(src_layout),
         dst_image_info.image,
-        vulkan_helpers::convert_image_layout(dst.layout()),
+        vulkan_helpers::convert_image_layout(dst_layout),
         1,
         &blit,
         VK_FILTER_LINEAR
@@ -238,27 +238,19 @@ void VulkanCommandBuffer::push_constant(const PipelineLayout& layout, ShaderStag
     vkCmdPushConstants(_vk_handle, vk_layout, shader_stage_flags, offset, static_cast<uint32_t>(size), data);
 }
 
-void VulkanCommandBuffer::transition_image(GPUTexture& texture, PipelineStages src_stages, PipelineStages dst_stages, ImageLayout new_layout) const
-{
-    transition_image(texture, texture.layout(), texture.mips(), texture.layers(), src_stages, dst_stages, new_layout);
-    texture.layout(new_layout);
-}
-
 void VulkanCommandBuffer::transition_image(
     GPUTexture& texture,
-    ImageLayout layout,
-    uint32_t mips,
-    uint32_t layers,
     PipelineStages src_stages,
     PipelineStages dst_stages,
+    ImageLayout old_layout,
     ImageLayout new_layout) const
 {
     ImageMemoryBarrier image_memory_barrier{};
-    image_memory_barrier.old_layout = layout;
+    image_memory_barrier.old_layout = old_layout;
     image_memory_barrier.new_layout = new_layout;
     image_memory_barrier.image = &texture;
-    image_memory_barrier.mip_level_count = mips;
-    image_memory_barrier.layers_count = layers;
+    image_memory_barrier.mip_level_count = texture.mips();
+    image_memory_barrier.layers_count = texture.layers();
     image_memory_barrier.src_stages = src_stages;
     image_memory_barrier.dst_stages = dst_stages;
 
@@ -266,7 +258,7 @@ void VulkanCommandBuffer::transition_image(
     barrier_info.image_memory_barriers = &image_memory_barrier;
     barrier_info.image_memory_barrier_count = 1;
 
-    switch(layout)
+    switch(old_layout)
     {
         case ImageLayout::UNDEFINED:
             image_memory_barrier.src_accesses = MemoryAccess::NO_ACCESS; break;

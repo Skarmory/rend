@@ -32,8 +32,6 @@ public:
     uint32_t    mips(void) const;
     uint32_t    layers(void) const;
     Format      format(void) const;
-    ImageLayout layout(void) const;
-    void        layout(ImageLayout layout);
     MSAASamples samples(void) const;
     ImageUsage  usage(void) const;
 

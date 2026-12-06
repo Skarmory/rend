@@ -207,7 +207,6 @@ StatusCode Swapchain::_create(void)
         .mips = 1,
         .layers = 1,
         .format = get_format(),
-        .layout = ImageLayout::UNDEFINED,
         .samples = MSAASamples::MSAA_1X,
         .usage = ImageUsage::COLOUR_ATTACHMENT | ImageUsage::TRANSFER_DST
     };

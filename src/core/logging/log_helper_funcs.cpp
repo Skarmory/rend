@@ -114,7 +114,6 @@ std::string rend::core::logging::to_string(const rend::TextureInfo& info)
     str += "mips: " + std::to_string(info.mips) + ", ";
     str += "layers: " + std::to_string(info.layers) + ", ";
     str += "format: " + FormatNames[static_cast<uint32_t>(info.format)] + ", ";
-    str += "layout: " + ImageLayoutNames[static_cast<uint32_t>(info.layout)] + ", ";
     str += "msaa: " + MSAASamplesNames[static_cast<uint32_t>(info.samples)] + ", ";
     str += "usage: " + ::image_usage_to_string(info.usage) + ", ";
     return str;

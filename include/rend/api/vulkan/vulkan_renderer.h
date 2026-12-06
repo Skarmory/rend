@@ -57,7 +57,7 @@ public:
     // Resource functions
     void load_buffer(GPUBuffer& buffer) override;
     void load_texture(GPUTexture& texture) override;
-    void transition(GPUTexture& texture, PipelineStages src, PipelineStages dst, ImageLayout final_layout);
+    void transition(GPUTexture& texture, PipelineStages src, PipelineStages dst, ImageLayout old_layout, ImageLayout new_layout);
     void write_descriptor_bindings(const DescriptorSet& descriptor_set);
 
     [[nodiscard]] GPUBuffer*           get_buffer(const std::string& name) const override;

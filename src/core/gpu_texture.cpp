@@ -51,16 +51,6 @@ Format GPUTexture::format(void) const
     return _info.format;
 }
 
-ImageLayout GPUTexture::layout(void) const
-{
-    return _info.layout;
-}
-
-void GPUTexture::layout(ImageLayout layout)
-{
-    _info.layout = layout;
-}
-
 MSAASamples GPUTexture::samples(void) const
 {
     return _info.samples;
